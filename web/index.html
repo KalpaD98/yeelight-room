@@ -34,7 +34,7 @@
     }
   }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html { background:var(--bg); color:var(--label); -webkit-text-size-adjust:100%; }
+  html { background:var(--bg); color:var(--label); -webkit-text-size-adjust:100%; overscroll-behavior-x:none; }
   body { margin:0; font:1.0625rem/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
          font-optical-sizing:auto; padding-bottom:calc(env(safe-area-inset-bottom) + 48px); }
   main { position:relative; z-index:1; max-width:640px; margin:0 auto;
@@ -145,6 +145,9 @@
   .cc::-webkit-slider-thumb { -webkit-appearance:none; width:1px; height:52px; background:transparent; }
   .cc::-moz-range-thumb { width:1px; height:52px; border:0; background:transparent; }
   .cc-wrap { position:relative; }
+  @media (hover:hover) and (pointer:fine) {  /* shows the slider is ready for a trackpad swipe */
+    .cc { transition:box-shadow .15s; } .cc:hover { box-shadow:0 0 0 2px var(--fill-2); }
+  }
   .cc-wrap svg { position:absolute; left:16px; top:calc(50% - 11px); width:22px; height:22px; color:rgba(0,0,0,.55); pointer-events:none; }
   #ct { background:linear-gradient(90deg, #FF8A2A, #FFC98A 30%, #FFF4E5 55%, #DCE8FF); }
   #ct::-webkit-slider-thumb { width:6px; height:36px; border-radius:3px; background:#fff; box-shadow:0 0 0 .5px rgba(0,0,0,.2), 0 2px 6px rgba(0,0,0,.25); }
@@ -276,11 +279,11 @@
   <h2>Light <span class="hval" id="brightVal" aria-hidden="true"></span></h2>
   <div class="light-card">
     <div class="cc-wrap">
-      <input class="cc" type="range" id="bright" min="1" max="100" value="80" aria-label="Brightness">
+      <input class="cc" type="range" id="bright" min="1" max="100" value="80" aria-label="Brightness" title="Drag, or swipe sideways on the trackpad">
       <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
     </div>
     <div class="sw" id="swatches"></div>
-    <input class="cc" type="range" id="ct" min="1700" max="6500" value="2700" aria-label="White temperature, warm to cool">
+    <input class="cc" type="range" id="ct" min="1700" max="6500" value="2700" aria-label="White temperature, warm to cool" title="Drag, or swipe sideways on the trackpad">
   </div>
   <div class="actions">
     <button class="pill power" id="pwrBtn" aria-pressed="false" onclick="togglePower()">
@@ -575,6 +578,17 @@ function slider(el, send) {
     el.value = Math.round(+el.min + (el.max - el.min) * Math.min(1, Math.max(0, (e.clientX - r.left) / r.width))); paint(el); };
   el.addEventListener('pointerdown', e => { e.preventDefault(); dragging = true; el.setPointerCapture(e.pointerId); el.focus(); set(e); el.onpointermove = set; });
   el.addEventListener('pointerup', () => { el.onpointermove = null; dragging = false; send(+el.value); });
+  // trackpad: hover and swipe sideways; the value follows the fingers 1:1, sent once the swipe settles
+  let settle;
+  el.addEventListener('wheel', e => {
+    if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;  // up/down still scrolls the page
+    e.preventDefault();  // and stops the swipe going back a page
+    const natural = e.webkitDirectionInvertedFromDevice ?? true;  // macOS default; Safari tells us for sure
+    const step = (natural ? -e.deltaX : e.deltaX) / el.getBoundingClientRect().width * (el.max - el.min);
+    el.value = Math.round(Math.min(+el.max, Math.max(+el.min, +el.value + step)));
+    paint(el); dragging = true;
+    clearTimeout(settle); settle = setTimeout(() => { dragging = false; send(+el.value); }, 350);
+  }, { passive: false });
   el.addEventListener('input', () => paint(el));
   el.addEventListener('keyup', e => { if (e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End') send(+el.value); });
   paint(el);
