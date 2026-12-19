@@ -1,0 +1,21 @@
+{
+  "title": "${ROOM_TITLE}",
+  "port": 8770,
+  "groups": [
+    {
+      "name": "Desk",
+      "art": "desk",
+      "lights": [
+        { "ip": "${DESK_IP}", "name": "Desk", "style": "wall" }
+      ]
+    },
+    {
+      "name": "Bedsides",
+      "art": "bed",
+      "lights": [
+        { "ip": "${LEFT_BEDSIDE_IP}", "name": "Left bedside", "style": "table" },
+        { "ip": "${RIGHT_BEDSIDE_IP}", "name": "Right bedside", "style": "table" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Lights">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="icon" href="/icon-192.png">
+<title>Lights</title>
+<style>
+  /* Tokens: iOS semantic colours (apple-design §2). Tint = orange, ink variants for text. */
+  :root {
+    --bg:#F2F2F7; --cell:#FFFFFF; --fill:rgba(118,118,128,.12); --fill-2:rgba(118,118,128,.2);
+    --sep:rgba(60,60,67,.29); --label:#000; --label-2:rgba(60,60,67,.6); --label-3:rgba(60,60,67,.3);
+    --tint:#FF9500; --tint-ink:#C93400; --tint-fill:#C93400; --on-tint:#fff;
+    --green:#34C759; --switch-off:#E9E9EA; --hl:#D1D1D6;
+    --glass:rgba(249,249,249,.78); --cc:#FFCC00; --cc-track:rgba(118,118,128,.16);
+    --rounded: ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg:#000; --cell:#1C1C1E; --fill:rgba(118,118,128,.24); --fill-2:rgba(118,118,128,.32);
+      --sep:rgba(84,84,88,.6); --label:#FFF; --label-2:rgba(235,235,245,.6); --label-3:rgba(235,235,245,.3);
+      --tint:#FF9F0A; --tint-ink:#FF9F0A; --tint-fill:#FF9F0A; --on-tint:#000;
+      --green:#30D158; --switch-off:#39393D; --hl:#3A3A3C;
+      --glass:rgba(30,30,30,.72); --cc:#FFD60A; --cc-track:rgba(118,118,128,.32);
+    }
+  }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html { background:var(--bg); color:var(--label); -webkit-text-size-adjust:100%; }
+  body { margin:0; font:1.0625rem/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+         font-optical-sizing:auto; padding-bottom:calc(env(safe-area-inset-bottom) + 48px); }
+  main { position:relative; z-index:1; max-width:640px; margin:0 auto;
+         padding:calc(env(safe-area-inset-top) + 12px) max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)); }
+  button, input, select { font:inherit; color:inherit; }
+  button { background:none; border:0; padding:0; cursor:pointer; touch-action:manipulation; }
+  :focus-visible { outline:3px solid var(--tint); outline-offset:2px; border-radius:8px; }
+
+  /* The one bold thing: the room glows with the real bulb colours. */
+  #glow { position:absolute; top:0; left:0; right:0; height:460px; z-index:0; pointer-events:none;
+          opacity:.55; filter:blur(48px); transition:background 1.2s; }
+
+  /* Bar: appears once the large title scrolls under it (apple-design §3, §4). */
+  #bar { position:fixed; top:0; left:0; right:0; z-index:5; padding:calc(env(safe-area-inset-top) + 10px) 16px 10px;
+         text-align:center; font-weight:600; background:var(--glass);
+         -webkit-backdrop-filter:blur(20px) saturate(180%); backdrop-filter:blur(20px) saturate(180%);
+         box-shadow:0 .5px 0 var(--sep); opacity:0; pointer-events:none; transition:opacity .2s; }
+  #bar.on { opacity:1; }
+
+  h1 { font-size:2.125rem; line-height:1.1; letter-spacing:-.02em; font-weight:700; margin:28px 0 2px; }
+  #summary { color:var(--label-2); margin:0 0 18px; font-size:.9375rem; }
+  h2 { font-size:1.375rem; line-height:1.2; letter-spacing:-.01em; font-weight:700; margin:30px 0 10px; }
+  .foot { color:var(--label-2); font-size:.8125rem; line-height:1.35; margin:8px 16px 0; }
+
+  .scene-card { background:var(--cell); border-radius:16px; padding:8px 8px 0; margin:0 0 12px; overflow:hidden; }
+  .scene-card svg { display:block; width:100%; height:auto; }
+  .scene-card .f { fill:var(--fill-2); } .scene-card .w { fill:var(--fill); }
+  .top { display:flex; justify-content:space-between; align-items:center; gap:12px; margin:0 0 14px; }
+  .top #summary { margin:0; }
+  .chk { display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:0 12px 0 8px; border-radius:999px;
+         background:var(--fill); font-size:.875rem; font-weight:600; transition:transform .08s ease-out, background .15s; }
+  .chk:active { transform:scale(.94); }
+  .chk i { width:20px; height:20px; border-radius:50%; border:1.5px solid var(--label-2); display:grid; place-items:center;
+           font-style:normal; font-size:12px; color:var(--on-tint); }
+  .chk[aria-pressed="true"] i { background:var(--tint-fill); border-color:var(--tint-fill); }
+  .scene-card .f, .scene-card text, .tk { pointer-events:none; }
+  .panel { cursor:pointer; transition:fill .15s; } .panel:active { fill:var(--fill-2); }
+  .panel:focus { outline:none; } .panel:focus-visible { stroke:var(--tint); stroke-width:2; }
+  .lamp, .panel { -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
+  .lamp > * { transition:transform .08s ease-out; transform-box:fill-box; transform-origin:center; }
+  .lamp:active .shade { transform:scale(.88); }
+  .tk circle { fill:none; stroke:var(--label-2); stroke-width:1.5; opacity:.45; }
+  .tk path { fill:none; stroke:var(--on-tint); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; display:none; }
+  .tk.all circle, .tk.some circle { fill:var(--tint-fill); stroke:var(--tint-fill); opacity:.8; }
+  .tk.all .ok, .tk.some .dash { display:inline; }
+  .lamp { cursor:pointer; } .lamp:focus { outline:none; } .lamp:focus-visible .hit { stroke:var(--tint); stroke-width:2; stroke-dasharray:4 3; }
+  .lamp .shade { fill:var(--fill-2); transition:fill .3s; }
+  .lamp .halo { opacity:0; transition:opacity .4s, fill .3s; }
+  .lamp.on .halo { opacity:.6; }
+  .lamp.sel .shade { stroke:var(--tint); stroke-width:1.5; }
+  .scene-card text { fill:var(--label-2); font-size:11px; text-anchor:middle; }
+
+  .actions { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; margin-top:10px; }
+  .pill { min-height:44px; border-radius:999px; background:var(--fill); font-weight:600; font-size:.9375rem;
+          transition:transform .1s ease-out; }
+  .pill:active, .tint-btn:active { transform:scale(.97); }
+  .pill.primary { background:var(--tint-fill); color:var(--on-tint); }
+
+  /* Inset grouped list */
+  .list { background:var(--cell); border-radius:12px; overflow:hidden; }
+  .row { display:flex; align-items:center; gap:12px; min-height:44px; padding:10px 16px; position:relative; width:100%; text-align:left; }
+  .row + .row::before { content:""; position:absolute; top:0; left:16px; right:0; height:.5px; background:var(--sep); }
+  .row > span:first-child { flex:1; }
+  button.row { color:var(--tint-ink); transition:background .15s; }
+  button.row:active { background:var(--hl); }
+  .row .val { color:var(--label-2); }
+
+  .pop { appearance:none; -webkit-appearance:none; border:0; background:transparent; color:var(--label-2); text-align:right;
+         padding:4px 18px 4px 4px; font-size:1.0625rem; cursor:pointer;
+         background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='14' viewBox='0 0 9 14'%3E%3Cpath d='M1 5l3.5-3.5L8 5M1 9l3.5 3.5L8 9' fill='none' stroke='%238E8E93' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right center no-repeat; }
+  .field { border:0; background:var(--fill); border-radius:8px; padding:5px 10px; text-align:right; font-size:1.0625rem; color:var(--label); }
+  .plain { border:0; background:transparent; text-align:right; width:7.5em; font-size:1.0625rem; color:var(--label); }
+  .plain::placeholder { color:var(--label-3); }
+
+  .switch { appearance:none; -webkit-appearance:none; width:51px; height:31px; border-radius:31px; margin:0; flex:none;
+            background:var(--switch-off); position:relative; cursor:pointer; transition:background .25s; }
+  .switch::before { content:""; position:absolute; top:2px; left:2px; width:27px; height:27px; border-radius:50%; background:#fff;
+                    box-shadow:0 3px 8px rgba(0,0,0,.15), 0 1px 1px rgba(0,0,0,.16); transition:transform .3s cubic-bezier(.3,1.35,.5,1); }
+  .switch:checked { background:var(--green); }
+  .switch:checked::before { transform:translateX(20px); }
+
+  /* Control Center sliders: tap or drag anywhere (apple-design §5) */
+  .cc { -webkit-appearance:none; appearance:none; display:block; width:100%; height:52px; margin:0; border-radius:16px; cursor:pointer;
+        touch-action:none; background:linear-gradient(90deg, var(--cc) var(--p, 50%), var(--cc-track) var(--p, 50%)); }
+  .cc::-webkit-slider-thumb { -webkit-appearance:none; width:1px; height:52px; background:transparent; }
+  .cc::-moz-range-thumb { width:1px; height:52px; border:0; background:transparent; }
+  .cc-wrap { position:relative; }
+  .cc-wrap svg { position:absolute; left:16px; top:15px; width:22px; height:22px; color:rgba(0,0,0,.55); pointer-events:none; }
+  #ct { background:linear-gradient(90deg, #FF8A2A, #FFC98A 30%, #FFF4E5 55%, #DCE8FF); }
+  #ct::-webkit-slider-thumb { width:6px; height:36px; border-radius:3px; background:#fff; box-shadow:0 0 0 .5px rgba(0,0,0,.2), 0 2px 6px rgba(0,0,0,.25); }
+  #ct::-moz-range-thumb { width:6px; height:36px; border-radius:3px; background:#fff; box-shadow:0 2px 6px rgba(0,0,0,.25); }
+  .light-card { background:var(--cell); border-radius:12px; padding:16px; display:grid; gap:14px; }
+  .sw { display:grid; grid-template-columns:repeat(9, 1fr); gap:8px; }
+  .sw button, .sw label { aspect-ratio:1; border-radius:50%; position:relative; transition:transform .1s ease-out; }
+  .sw button:active, .sw label:active { transform:scale(.92); }
+  .sw label { background:conic-gradient(#f33, #fc3, #3c6, #3cf, #36f, #c3f, #f39, #f33); cursor:pointer; }
+  .sw input { position:absolute; inset:0; opacity:0; width:100%; height:100%; cursor:pointer; }
+
+  .scenes { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .scene { display:flex; align-items:center; gap:10px; padding:10px 12px; min-height:56px; border-radius:14px; background:var(--cell);
+           text-align:left; font-weight:600; font-size:.9375rem; transition:transform .1s ease-out; }
+  .scene:active { transform:scale(.97); }
+  .scene i { font-style:normal; width:34px; height:34px; border-radius:50%; display:grid; place-items:center; font-size:1.1rem; background:var(--fill); }
+
+  .timer { font-family:var(--rounded); font-variant-numeric:tabular-nums; letter-spacing:-.02em; font-size:3.25rem; font-weight:600;
+           text-align:center; line-height:1; padding:22px 0 6px; }
+  .phase { text-align:center; color:var(--label-2); font-size:.9375rem; padding-bottom:16px; }
+  .days { display:grid; grid-template-columns:repeat(7, 1fr); gap:6px; padding:10px 16px; position:relative; }
+  .days::before { content:""; position:absolute; top:0; left:16px; right:0; height:.5px; background:var(--sep); }
+  .days button { aspect-ratio:1; max-width:40px; margin:auto; width:100%; border-radius:50%; background:var(--fill); font-size:.8125rem; font-weight:600; }
+  .days button[aria-pressed="true"] { background:var(--tint-fill); color:var(--on-tint); }
+  #meter { height:6px; border-radius:3px; background:var(--fill); overflow:hidden; margin:0 16px 14px; }
+  #meter div { height:100%; width:0; background:var(--tint); border-radius:3px; transition:width .08s; }
+  code { display:block; margin:6px 0 0; background:var(--cell); border-radius:12px; padding:12px 14px; font:.75rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+         overflow-x:auto; white-space:pre; user-select:all; -webkit-user-select:all; }
+
+  #toast { position:fixed; left:50%; top:calc(env(safe-area-inset-top) + 10px); z-index:10; transform:translateX(-50%) scale(.96);
+           padding:10px 18px; border-radius:999px; font-size:.9375rem; font-weight:500; background:var(--glass);
+           -webkit-backdrop-filter:blur(20px) saturate(180%); backdrop-filter:blur(20px) saturate(180%);
+           box-shadow:0 6px 24px rgba(0,0,0,.16); opacity:0; filter:blur(4px); pointer-events:none;
+           transition:opacity .25s, transform .35s cubic-bezier(.3,1.3,.5,1), filter .25s; max-width:calc(100% - 32px); }
+  #toast.on { opacity:1; transform:translateX(-50%) scale(1); filter:none; }
+  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+
+  /* wider screens: Home-app style grid, room and controls side by side, the rest in columns */
+  @media (min-width:720px) {
+    main { max-width:1000px; }
+    .grid { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:4px 24px; align-items:start; }
+    .s-room, .s-light { grid-column:1 / -1; }
+  }
+  @media (min-width:1100px) {
+    main { max-width:1320px; }
+    .grid { grid-template-columns:repeat(12, minmax(0,1fr)); gap:8px 28px; }
+    .grid > section { grid-column:span 4; }
+    .grid > .s-room { grid-column:span 7; } .grid > .s-light { grid-column:span 5; }
+    .s-light h2:first-child { margin-top:6px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before { transition-duration:.01ms !important; }
+    .pill:active, .scene:active, .sw button:active { transform:none; }
+  }
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    #bar, #toast { -webkit-backdrop-filter:none; backdrop-filter:none; background-color:var(--cell); }
+    #glow { display:none; }
+  }
+  @media (prefers-contrast: more) { :root { --sep:rgba(60,60,67,.6); } .list, .light-card, .scene { box-shadow:0 0 0 1px var(--sep); } }
+</style>
+</head>
+<body>
+<div id="glow" aria-hidden="true"></div>
+<div id="bar" aria-hidden="true"></div>
+<main>
+  <h1 id="title">Lights</h1>
+  <div class="grid">
+  <section class="s-room">
+  <div class="top">
+    <p id="summary">Checking the lights…</p>
+    <button class="chk" id="allBtn" aria-pressed="true"><i aria-hidden="true">✓</i>All</button>
+  </div>
+
+  <div class="scene-card">
+    <svg id="room" role="group" aria-label="Room: tap a lamp to choose it, double-tap to turn it on or off"></svg>
+  </div>
+  <div class="actions">
+    <button class="pill primary" onclick="power(true)">Turn on</button>
+    <button class="pill" onclick="power(false)">Turn off</button>
+    <button class="pill" onclick="api({action:'stop'}, 'Effect stopped')">Stop effect</button>
+  </div>
+  <p class="foot">Tap a lamp to choose it, double-tap to turn it on or off. Tap the desk or bed area to choose that group. Turn on, Turn off, colours, scenes and effects go to the chosen lamps.</p>
+
+  </section>
+  <section class="s-light">
+  <h2>Light</h2>
+  <div class="light-card">
+    <div class="cc-wrap">
+      <input class="cc" type="range" id="bright" min="1" max="100" value="80" aria-label="Brightness">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </div>
+    <div class="sw" id="swatches"></div>
+    <input class="cc" type="range" id="ct" min="1700" max="6500" value="2700" aria-label="White temperature, warm to cool">
+  </div>
+
+  <h2>Scenes</h2>
+  <div class="scenes" id="scenes"></div>
+
+  </section>
+  <section>
+  <h2>Wind down</h2>
+  <div class="list">
+    <label class="row"><span>Sleep fade</span>
+      <select class="pop" id="fadeMin"><option value="15">15 min</option><option value="30" selected>30 min</option><option value="45">45 min</option><option value="60">1 hour</option></select></label>
+    <button class="row" onclick="api({action:'sleep', minutes:+$('fadeMin').value}, 'Fading to off over ' + $('fadeMin').selectedOptions[0].text)">Start sleep fade</button>
+    <label class="row"><span>4-7-8 breathing</span>
+      <select class="pop" id="cycles"><option value="4">4 breaths</option><option value="8" selected>8 breaths</option><option value="12">12 breaths</option></select></label>
+    <button class="row" onclick="api({action:'breathe', cycles:+$('cycles').value}, 'Breathe in 4, hold 7, out 8')">Start breathing</button>
+  </div>
+  <p class="foot">The lights run these on their own and switch off at the end, so you can close the app.</p>
+
+  </section>
+  <section>
+  <h2>Focus</h2>
+  <div class="list">
+    <div class="timer" id="pomoClock" role="timer" aria-live="off">25:00</div>
+    <div class="phase" id="pomoPhase">Cool white to work, soft green to rest</div>
+    <label class="row"><span>Work</span>
+      <select class="pop" id="work"><option>15</option><option>20</option><option selected>25</option><option>30</option><option>45</option><option>50</option><option>60</option></select></label>
+    <label class="row"><span>Break</span>
+      <select class="pop" id="rest"><option selected>5</option><option>10</option><option>15</option></select></label>
+    <button class="row" id="pomoBtn" onclick="pomoToggle()">Start focus</button>
+  </div>
+  <p class="foot">Times are in minutes. The lights blink green when it's time for a break.</p>
+
+  </section>
+  <section>
+  <h2>Wake-up</h2>
+  <div class="list">
+    <label class="row"><span>Sunrise alarm</span><input type="checkbox" role="switch" class="switch" id="alOn" onchange="saveAlarm()"></label>
+    <label class="row"><span>Wake at</span><input type="time" class="field" id="alTime" value="07:00" onchange="saveAlarm(true)"></label>
+    <label class="row"><span>Sunrise length</span>
+      <select class="pop" id="alMin" onchange="saveAlarm(true)"><option value="10">10 min</option><option value="20" selected>20 min</option><option value="30">30 min</option><option value="45">45 min</option></select></label>
+    <div class="days" id="days" role="group" aria-label="Repeat on"></div>
+    <button class="row" onclick="api({action:'sunrise', minutes:1}, 'Previewing a 1-minute sunrise')">Preview sunrise</button>
+  </div>
+  <p class="foot" id="alNote">The computer running the lights server needs to be on and awake.</p>
+
+  </section>
+  <section>
+  <h2>Music</h2>
+  <div class="list">
+    <label class="row"><span>React to music</span><input type="checkbox" role="switch" class="switch" id="musicOn" onchange="musicToggle(this.checked)"></label>
+    <div id="meter" aria-hidden="true"><div></div></div>
+  </div>
+  <p class="foot" id="musicNote">Listens through the microphone: brightness follows the bass and the colour changes on each beat.</p>
+
+  </section>
+  <section>
+  <h2>Weather</h2>
+  <div class="list">
+    <label class="row"><span>Latitude</span><input class="plain" id="lat" inputmode="decimal" placeholder="51.51"></label>
+    <label class="row"><span>Longitude</span><input class="plain" id="lon" inputmode="decimal" placeholder="-0.13"></label>
+    <button class="row" onclick="locate()">Use current location</button>
+    <button class="row" onclick="weather()">Show today's weather</button>
+  </div>
+  <p class="foot" id="wxNote">Gold for clear skies, white for clouds, blue for rain, violet for storms, deep blue for a clear night.</p>
+
+  </section>
+  <section>
+  <h2>Automations</h2>
+  <p class="foot" style="margin:0 4px">Run one of these in Terminal, a Shortcut or after a long task. The first blinks the lights blue, then puts them back:</p>
+  <code id="curl1"></code>
+  <code id="curl2"></code>
+  </section>
+  </div>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+// filled from the server's config.json by buildRoom()
+const BULBS = [], NAMES = {}, GROUPS = [], SPOTS = {};
+let sel = new Set();  // everything chosen by default
+let state = {};  // ip -> [power, bright, color_mode, rgb, ct]
+
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 2000);
+}
+const isOn = ip => state[ip] && state[ip][0] === 'on';
+const targets = () => BULBS.filter(ip => sel.has(ip));
+const selName = () => {
+  if (sel.size === BULBS.length) return 'All lights';
+  if (sel.size === 1) return NAMES[[...sel][0]];
+  const g = GROUPS.find(g => g.ips.length === sel.size && g.ips.every(ip => sel.has(ip)));
+  return g ? g.name : `${sel.size} lights`;
+};
+// tap a group: choose all of it, or clear it if it's already fully chosen
+function toggleGroup(ips) { const all = ips.every(ip => sel.has(ip)); ips.forEach(ip => all ? sel.delete(ip) : sel.add(ip)); navigator.vibrate?.(10); draw(); }
+const setTick = (el, ips) => { const n = ips.filter(ip => sel.has(ip)).length; el.classList.toggle('all', n === ips.length); el.classList.toggle('some', n > 0 && n < ips.length); };
+
+async function post(body) {
+  const r = await fetch('/api', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error);
+  return j;
+}
+async function api(body, msg) {
+  try {
+    if (!body.bulbs && !sel.size) return toast('Choose a light first');
+    const j = await post({ bulbs: targets(), ...body });
+    const bad = Object.values(j).filter(v => v && v.error).length;
+    toast(bad ? `${bad} light${bad > 1 ? 's' : ''} didn't respond. Check they're powered.` : msg || 'Done');
+    if (['power', 'color', 'ct', 'scene', 'bright'].includes(body.action)) setTimeout(refresh, 700);
+    return j;
+  } catch (e) { toast("Can't reach the lights server."); }
+}
+function power(on) { api({ action: 'power', on }, `${selName()} ${on ? 'on' : 'off'}`); }
+
+// --- room picture + glow
+const esc = t => String(t).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+const TK = (x, y, r) => `<g class="tk" transform="translate(${x} ${y}) scale(${r / 9})"><circle r="9"/><path class="ok" d="M-4 0l2.8 3 5.2-6"/><path class="dash" d="M-4 0h8"/></g>`;
+// One drawing per lamp style, centred on cx. Coordinates are in the 170-unit-high room picture.
+const LAMP_ART = {
+  wall: cx => ({ halo: [cx, 44], tick: [cx + 13, 30], body:
+    `<rect class="shade" x="${cx - 8}" y="30" width="16" height="24" rx="2"/><path d="M${cx - 5} 33v18M${cx} 33v18M${cx + 5} 33v18" stroke="var(--cell)" stroke-width="1.4"/>` }),
+  table: cx => ({ halo: [cx, 80], tick: [cx + 13, 72], body:
+    `<path class="shade" d="M${cx - 8} 74h16l5 18h-26z"/><ellipse class="f" cx="${cx}" cy="104" rx="7" ry="8"/>`,
+    under: `<rect class="f" x="${cx - 18}" y="112" width="36" height="32" rx="2"/>` }),
+  ceiling: cx => ({ halo: [cx, 46], tick: [cx + 17, 34], body:
+    `<path class="f" d="M${cx - .75} 6h1.5v26h-1.5z"/><path class="shade" d="M${cx - 14} 44a14 12 0 0 1 28 0z"/>` }),
+};
+const ROOM_ART = {  // furniture drawn at the bottom of a group's panel, centred on mx
+  desk: mx => `<rect class="f" x="${mx - 42}" y="96" width="34" height="22" rx="2"/><rect class="f" x="${mx - 27}" y="118" width="4" height="6"/>
+    <rect class="f" x="${mx - 4}" y="108" width="28" height="16" rx="2"/><rect class="f" x="${mx - 52}" y="124" width="104" height="5" rx="1.5"/>
+    <rect class="f" x="${mx - 48}" y="129" width="4" height="15"/><rect class="f" x="${mx + 44}" y="129" width="4" height="15"/>`,
+  bed: mx => `<rect class="f" x="${mx - 46}" y="82" width="92" height="30" rx="8"/><rect class="f" x="${mx - 52}" y="108" width="104" height="36" rx="4" opacity=".7"/>
+    <rect class="f" x="${mx - 38}" y="98" width="30" height="14" rx="6"/><rect class="f" x="${mx + 8}" y="98" width="30" height="14" rx="6"/>`,
+};
+function buildRoom(cfg) {
+  document.title = cfg.title + ' lights'; $('title').textContent = $('bar').textContent = cfg.title;
+  let x = 8, svg = '<defs><filter id="blur" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="9"/></filter></defs>';
+  cfg.groups.forEach((g, gi) => {
+    const n = g.lights.length, w = g.art === 'bed' ? Math.max(212, 80 * n + 52) : g.art === 'desk' ? Math.max(124, 70 * n + 54) : Math.max(100, 70 * n + 30);
+    // lamps flank the bed; otherwise they're spread evenly across the panel
+    const xs = g.lights.map((_, i) => g.art === 'bed' && n > 1 ? x + 28 + i * (w - 56) / (n - 1) : x + (i + 1) * w / (n + 1));
+    svg += `<rect class="w panel" id="panel-${gi}" x="${x}" y="6" width="${w}" height="138" rx="6" tabindex="0" role="button" aria-label="Choose ${esc(g.name)}"/>`;
+    if (n > 1) svg += TK(x + w - 12, 18, 6).replace('class="tk"', `class="tk" id="tk-${gi}"`);
+    if (ROOM_ART[g.art]) svg += ROOM_ART[g.art](x + w / 2);
+    g.lights.forEach((l, i) => {
+      const a = LAMP_ART[l.style](xs[i]);
+      BULBS.push(l.ip); NAMES[l.ip] = l.name; SPOTS[l.ip] = xs[i];
+      svg += (a.under || '') + `<g class="lamp" id="lamp-${l.ip}" tabindex="0" role="button">
+        <circle class="halo" cx="${a.halo[0]}" cy="${a.halo[1]}" r="30" filter="url(#blur)"/>${a.body}
+        <rect class="hit" x="${xs[i] - 30}" y="${a.halo[1] - 32}" width="60" height="60" fill="transparent"/>${TK(a.tick[0], a.tick[1], 5.5)}</g>`;
+    });
+    svg += `<text x="${x + w / 2}" y="162">${esc(g.name)}</text>`;
+    GROUPS.push({ name: g.name, ips: g.lights.map(l => l.ip) });
+    x += w + 8;
+  });
+  const room = $('room'); room.setAttribute('viewBox', `0 0 ${x} 170`); room.innerHTML = svg;
+  for (const ip of BULBS) SPOTS[ip] = Math.round(SPOTS[ip] / x * 100);
+  GROUPS.forEach((g, gi) => { const el = $('panel-' + gi); el.onclick = () => toggleGroup(g.ips);
+    el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.onclick(); } }; });
+  sel = new Set(BULBS);
+}
+$('allBtn').onclick = () => toggleGroup(BULBS);
+function hex(n) { return '#' + (+n).toString(16).padStart(6, '0'); }
+function kelvin(k) {  // rough white-point colour for the glow and tile glyphs
+  const s = [[1700, [255, 138, 42]], [2700, [255, 180, 107]], [4000, [255, 228, 196]], [5000, [255, 243, 232]], [6500, [220, 232, 255]]];
+  for (let i = 1; i < s.length; i++) if (k <= s[i][0]) {
+    const [k0, a] = s[i - 1], [k1, b] = s[i], t = (k - k0) / (k1 - k0);
+    return 'rgb(' + a.map((v, j) => Math.round(v + (b[j] - v) * t)).join(',') + ')';
+  }
+  return 'rgb(220,232,255)';
+}
+const colourOf = s => s[2] === '2' ? kelvin(+s[4]) : hex(s[3]);
+
+function draw() {
+  const on = BULBS.filter(isOn);
+  $('summary').textContent = Object.keys(state).length === 0 ? "Can't reach the lights" :
+    on.length === 0 ? 'All lights off' : on.length === BULBS.length ? 'All lights on' : `${on.length} of ${BULBS.length} lights on`;
+  for (const ip of BULBS) {
+    const g = $('lamp-' + ip), lit = isOn(ip), c = lit ? colourOf(state[ip]) : '';
+    g.classList.toggle('on', lit); g.classList.toggle('sel', sel.has(ip));
+    g.querySelector('.halo').style.fill = c; g.querySelector('.shade').style.fill = c;
+    g.setAttribute('aria-pressed', sel.has(ip)); g.setAttribute('aria-label', `${NAMES[ip]}, ${lit ? 'on' : 'off'}`);
+    // tap = choose; double tap = power. The second tap of a double undoes the first tap's choice.
+    g.onclick = () => {
+      sel.has(ip) ? sel.delete(ip) : sel.add(ip); navigator.vibrate?.(10);
+      const now = Date.now(), dbl = now - (g._t || 0) < 350; g._t = dbl ? 0 : now;
+      if (dbl) {
+        const s = state[ip]; if (!s) { draw(); return toast(`${NAMES[ip]} isn't responding`); }
+        state[ip] = [lit ? 'off' : 'on', ...s.slice(1)];  // optimistic, refresh corrects it
+        api({ action: 'power', on: !lit, bulbs: [ip] }, `${NAMES[ip]} ${lit ? 'off' : 'on'}`);
+      }
+      draw();
+    };
+    g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); g.onclick(); } };
+  }
+  for (const ip of BULBS) setTick($('lamp-' + ip).querySelector('.tk'), [ip]);
+  GROUPS.forEach((g, gi) => $('tk-' + gi) && setTick($('tk-' + gi), g.ips));
+  const allOn = sel.size === BULBS.length; $('allBtn').setAttribute('aria-pressed', allOn); $('allBtn').querySelector('i').textContent = allOn ? '✓' : '';
+  $('glow').style.background = on.length
+    ? on.map(ip => `radial-gradient(circle at ${SPOTS[ip]}% 20%, ${colourOf(state[ip])} 0, transparent 45%)`).join(',')
+    : 'none';
+  const f = targets().find(isOn), first = f && state[f];
+  if (first && !dragging) { $('bright').value = first[1]; paint($('bright')); }
+}
+async function refresh() {
+  try {
+    const r = await post({ action: 'status', bulbs: BULBS });
+    state = {}; for (const ip of BULBS) if (Array.isArray(r[ip])) state[ip] = r[ip];
+  } catch (e) { state = {}; }
+  draw();
+}
+
+// --- sliders: tap or drag anywhere, send once on release (bulbs allow ~60 commands/min)
+let dragging = false;
+function paint(el) { el.style.setProperty('--p', (el.value - el.min) / (el.max - el.min) * 100 + '%'); }
+function slider(el, send) {
+  const set = e => { const r = el.getBoundingClientRect();
+    el.value = Math.round(+el.min + (el.max - el.min) * Math.min(1, Math.max(0, (e.clientX - r.left) / r.width))); paint(el); };
+  el.addEventListener('pointerdown', e => { e.preventDefault(); dragging = true; el.setPointerCapture(e.pointerId); el.focus(); set(e); el.onpointermove = set; });
+  el.addEventListener('pointerup', () => { el.onpointermove = null; dragging = false; send(+el.value); });
+  el.addEventListener('input', () => paint(el));
+  el.addEventListener('keyup', e => { if (e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End') send(+el.value); });
+  paint(el);
+}
+slider($('bright'), v => api({ action: 'bright', value: v }, `Brightness ${v}%`));
+slider($('ct'), v => api({ action: 'ct', value: v, bright: +$('bright').value }, v < 3500 ? 'Warm white' : v < 5000 ? 'Neutral white' : 'Cool white'));
+
+// --- colour
+const SW = [['#FF3B30', 'Red'], ['#FF9500', 'Orange'], ['#FFCC00', 'Yellow'], ['#34C759', 'Green'], ['#30B0C7', 'Teal'],
+            ['#007AFF', 'Blue'], ['#AF52DE', 'Purple'], ['#FF2D55', 'Pink']];
+SW.forEach(([c, n]) => { const b = document.createElement('button'); b.style.background = c; b.setAttribute('aria-label', n);
+  b.onclick = () => setColor(c, n); $('swatches').append(b); });
+$('swatches').insertAdjacentHTML('beforeend', '<label aria-label="More colours"><input type="color" value="#ff7a30" onchange="setColor(this.value, \'Colour\')"></label>');
+function setColor(c, name) { api({ action: 'color', rgb: parseInt(c.slice(1), 16), bright: +$('bright').value }, name + ' set'); }
+
+const SCENES = [['reading', '📖', 'Reading'], ['relax', '🛋️', 'Relax'], ['movie', '🎬', 'Movie'], ['night', '🌙', 'Night light'],
+                ['fireplace', '🔥', 'Fireplace'], ['ocean', '🌊', 'Ocean'], ['aurora', '🌌', 'Aurora'], ['party', '🎉', 'Party']];
+SCENES.forEach(([k, e, n]) => { const b = document.createElement('button'); b.className = 'scene';
+  b.innerHTML = `<i aria-hidden="true">${e}</i>${n}`; b.onclick = () => api({ action: 'scene', name: k }, n + ' on'); $('scenes').append(b); });
+
+// --- focus timer (mirrors the server flow: 0.8 s fade in, work, 2.4 s blink, break, 0.6 s back)
+function pomoToggle() {
+  if (localStorage.pomo) { localStorage.removeItem('pomo'); api({ action: 'stop' }, 'Focus stopped'); }
+  else {
+    const p = { start: Date.now(), work: +$('work').value, rest: +$('rest').value };
+    localStorage.pomo = JSON.stringify(p);
+    api({ action: 'pomodoro', work: p.work, rest: p.rest }, 'Focus started');
+  }
+  tick();
+}
+function tick() {
+  const p = JSON.parse(localStorage.pomo || 'null');
+  $('pomoBtn').textContent = p ? 'Stop focus' : 'Start focus';
+  if (!p) { $('pomoClock').textContent = String($('work').value).padStart(2, '0') + ':00';
+            $('pomoPhase').textContent = 'Cool white to work, soft green to rest'; return; }
+  const W = p.work * 60000, R = p.rest * 60000, cycle = W + R + 3800, el = Date.now() - p.start;
+  const t = el % cycle, working = t < 800 + W, s = Math.ceil((working ? 800 + W - t : cycle - t) / 1000);
+  $('pomoClock').textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+  $('pomoPhase').textContent = `${working ? 'Focus' : 'Break'}, round ${Math.floor(el / cycle) + 1}`;
+}
+$('work').onchange = tick;
+setInterval(tick, 1000);
+
+// --- alarm
+const DAYS = [['M', 'Monday'], ['T', 'Tuesday'], ['W', 'Wednesday'], ['T', 'Thursday'], ['F', 'Friday'], ['S', 'Saturday'], ['S', 'Sunday']];
+let days = new Set([0, 1, 2, 3, 4]);
+function drawDays() {
+  $('days').innerHTML = '';
+  DAYS.forEach(([d, full], i) => { const b = document.createElement('button'); b.textContent = d;
+    b.setAttribute('aria-label', full); b.setAttribute('aria-pressed', days.has(i));
+    b.onclick = () => { days.has(i) ? days.delete(i) : days.add(i); drawDays(); saveAlarm(true); }; $('days').append(b); });
+}
+function showAlarm(a) {
+  $('alOn').checked = a.on; $('alTime').value = a.time; $('alMin').value = a.minutes; days = new Set(a.days); drawDays();
+  const names = a.days.length === 7 ? 'every day' : a.days.length ? a.days.map(d => DAYS[d][1].slice(0, 3)).join(', ') : 'no days';
+  $('alNote').textContent = a.on ? `Wakes you at ${a.time} on ${names}. The sunrise starts ${a.minutes} minutes before. The computer running the lights server needs to be on and awake.`
+                                 : 'The computer running the lights server needs to be on and awake.';
+}
+async function saveAlarm(onlyIfOn) {
+  if (onlyIfOn && !$('alOn').checked) return;
+  const on = $('alOn').checked;
+  if (!onlyIfOn) navigator.vibrate?.(10);
+  const a = await api({ action: 'alarm_set', on, time: $('alTime').value, minutes: +$('alMin').value, days: [...days] },
+                      on ? `Sunrise alarm set for ${$('alTime').value}` : 'Sunrise alarm off');
+  if (a) showAlarm(a);
+}
+
+// --- music
+let audio = null;
+function hsv(h) { const f = n => { const k = (n + h / 60) % 6; return Math.round(255 * (1 - Math.max(0, Math.min(k, 4 - k, 1)))); };
+                  return (f(5) << 16) | (f(3) << 8) | f(1); }
+async function musicToggle(on) {
+  if (!on) {
+    if (audio) { clearInterval(audio.timer); audio.stream.getTracks().forEach(t => t.stop()); audio.ctx.close(); audio = null; }
+    $('meter').firstElementChild.style.width = 0;
+    return api({ action: 'music_stop' }, 'Stopped reacting to music');
+  }
+  if (!navigator.mediaDevices?.getUserMedia) {
+    $('musicOn').checked = false;
+    $('musicNote').textContent = 'The microphone only works on the computer running the server, at localhost. Phones block it because the page isn\'t HTTPS.';
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    const ctx = new AudioContext(), an = ctx.createAnalyser(); an.fftSize = 1024;
+    ctx.createMediaStreamSource(stream).connect(an);
+    const buf = new Uint8Array(an.frequencyBinCount), bulbs = targets();
+    await api({ action: 'music_start', bulbs }, 'Reacting to music');
+    let hue = 0, avg = 0.1, lastBeat = 0;
+    const timer = setInterval(() => {  // 10 updates/s over the bulbs' music connection
+      an.getByteFrequencyData(buf);
+      let bass = 0; for (let i = 1; i < 12; i++) bass += buf[i]; bass /= 11 * 255;
+      avg = avg * 0.97 + bass * 0.03;
+      const now = Date.now();
+      if (bass > avg * 1.35 && bass > 0.25 && now - lastBeat > 250) { hue = (hue + 70) % 360; lastBeat = now; } else hue = (hue + 1) % 360;
+      const level = Math.min(1, bass / Math.max(avg * 1.6, 0.05));
+      $('meter').firstElementChild.style.width = Math.round(level * 100) + '%';
+      post({ action: 'music', bulbs, rgb: hsv(hue), bright: Math.round(5 + 95 * level) }).catch(() => {});
+    }, 100);
+    audio = { stream, ctx, timer };
+  } catch (e) { $('musicOn').checked = false; $('musicNote').textContent = 'Microphone access was refused. Allow it in the browser settings and try again.'; }
+}
+
+// --- weather
+$('lat').value = localStorage.lat || ''; $('lon').value = localStorage.lon || '';
+function locate() {
+  if (!navigator.geolocation || !isSecureContext) return toast('Location only works on the computer running the server. Type the coordinates here instead.');
+  navigator.geolocation.getCurrentPosition(p => { $('lat').value = p.coords.latitude.toFixed(2); $('lon').value = p.coords.longitude.toFixed(2); },
+                                           () => toast('Location access was refused'));
+}
+async function weather() {
+  const lat = $('lat').value.trim(), lon = $('lon').value.trim();
+  if (!lat || !lon) return toast('Enter a latitude and longitude first');
+  localStorage.lat = lat; localStorage.lon = lon;
+  try {
+    const w = (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&current=temperature_2m,weather_code,is_day`).then(r => r.json())).current;
+    const c = w.weather_code;
+    const [rgb, name] = c >= 95 ? [0x7A20FF, 'Thunderstorm'] : (c >= 71 && c <= 77) || c === 85 || c === 86 ? [0xD8ECFF, 'Snow']
+                      : c >= 51 ? [0x1E60FF, 'Rain'] : c >= 45 ? [0x9AA4B0, 'Fog'] : c >= 2 ? [0xC8D0E0, 'Cloudy']
+                      : w.is_day ? [0xFFB030, 'Clear'] : [0x2030A0, 'Clear night'];
+    api({ action: 'color', rgb, bright: 70 }, `${name}, ${Math.round(w.temperature_2m)}°C`);
+    $('wxNote').textContent = `Now: ${name.toLowerCase()}, ${Math.round(w.temperature_2m)}°C.`;
+  } catch (e) { toast("Couldn't get the weather. Check the coordinates."); }
+}
+
+// --- large title -> bar
+new IntersectionObserver(([e]) => $('bar').classList.toggle('on', !e.isIntersecting), { rootMargin: '-40px 0px 0px 0px' }).observe($('title'));
+
+$('curl1').textContent = `curl -s -X POST ${location.origin}/api -H 'Content-Type: application/json' -d '{"action":"notify","rgb":3174655}'`;
+$('curl2').textContent = `curl -s -X POST ${location.origin}/api -H 'Content-Type: application/json' -d '{"action":"power","on":false}'`;
+
+tick();
+post({ action: 'config' }).then(cfg => { buildRoom(cfg); refresh(); setInterval(refresh, 15000); })
+  .catch(() => { $('summary').textContent = "Can't reach the lights server"; });
+post({ action: 'alarm_get' }).then(showAlarm).catch(() => {});
+</script>
+</body>
+</html>
