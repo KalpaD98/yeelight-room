@@ -19,7 +19,7 @@ The app follows Apple's Human Interface Guidelines, with light and dark mode, an
 ## What you need
 
 - Yeelight Wi-Fi bulbs with **LAN Control** switched on. In the Yeelight app, open each bulb, go to its settings, and turn on **LAN Control** (sometimes called "Third-party control").
-- Python 3.9 or newer on a computer that stays on the same network: a Mac, Linux box or Raspberry Pi. Nothing else needs installing; it uses only the standard library.
+- Python 3.10 or newer on a computer that stays on the same network: a Mac, Linux box or Raspberry Pi. Nothing else needs installing; it uses only the standard library.
 
 ## Quick start
 
