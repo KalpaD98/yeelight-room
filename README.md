@@ -140,7 +140,7 @@ Then run `systemctl --user enable --now yeelight-room`.
 | `action` | Other fields | Effect |
 | --- | --- | --- |
 | `config` | | Returns the title and groups. |
-| `status` | | Returns `[power, bright, color_mode, rgb, ct]` per bulb. |
+| `status` | | Returns `[power, bright, color_mode, rgb, ct, flowing]` per bulb. `flowing` is "1" while an effect runs. |
 | `power` | `on` (true/false) | Turns the lights on or off. |
 | `bright` | `value` 1–100 | Sets the brightness. |
 | `color` | `rgb` (integer), `bright` | Sets a colour. |

@@ -251,7 +251,7 @@ def act(req):
         return {"title": CONFIG["title"], "groups": CONFIG["groups"]}
     bulbs = [b for b in req.get("bulbs") or BULBS if b in BULBS] or BULBS  # never talk to other hosts
     if a == "status":
-        return each(bulbs, lambda ip, i: cmd(ip, "get_prop", "power", "bright", "color_mode", "rgb", "ct")["result"])
+        return each(bulbs, lambda ip, i: cmd(ip, "get_prop", "power", "bright", "color_mode", "rgb", "ct", "flowing")["result"])
     if a == "power":
         return each(bulbs, lambda ip, i: cmd(ip, "set_power", "on" if req["on"] else "off", "smooth", 400))
     if a == "bright":

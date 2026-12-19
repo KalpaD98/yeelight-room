@@ -37,7 +37,7 @@ class FakeBulb:
             with conn:
                 req = json.loads(conn.makefile().readline())
                 self.received.append(req)
-                result = ["on", "50", "2", "0", "2700"] if req["method"] == "get_prop" else ["ok"]
+                result = ["on", "50", "2", "0", "2700", "0"] if req["method"] == "get_prop" else ["ok"]
                 # a bulb may push a notification before the reply; the client must skip it
                 conn.sendall(b'{"method":"props","params":{"power":"on"}}\r\n')
                 conn.sendall((json.dumps({"id": req["id"], "result": result}) + "\r\n").encode())
@@ -66,7 +66,7 @@ class ClientTest(unittest.TestCase):
 
     def test_api_actions_reach_the_bulb(self):
         server.configure(server.validate(json.loads(json.dumps(CONFIG))))
-        self.assertEqual(server.act({"action": "status"})["127.0.0.1"], ["on", "50", "2", "0", "2700"])
+        self.assertEqual(server.act({"action": "status"})["127.0.0.1"], ["on", "50", "2", "0", "2700", "0"])
         server.act({"action": "scene", "name": "relax"})
         self.assertEqual(self.bulb.received[-1]["params"], ["ct", 2700, 45])
         server.act({"action": "color", "rgb": 0x1FF0000, "bright": 30})  # out-of-range colour is masked

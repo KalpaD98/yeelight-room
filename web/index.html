@@ -19,7 +19,7 @@
   :root {
     --bg:#F2F2F7; --cell:#FFFFFF; --fill:rgba(118,118,128,.12); --fill-2:rgba(118,118,128,.2);
     --sep:rgba(60,60,67,.29); --label:#000; --label-2:rgba(60,60,67,.6); --label-3:rgba(60,60,67,.3);
-    --tint:#FF9500; --tint-ink:#C93400; --tint-fill:#C93400; --on-tint:#fff;
+    --red:#FF3B30; --tint:#FF9500; --tint-ink:#C93400; --tint-fill:#C93400; --on-tint:#fff;
     --green:#34C759; --switch-off:#E9E9EA; --hl:#D1D1D6;
     --glass:rgba(249,249,249,.78); --cc:#FFCC00; --cc-track:rgba(118,118,128,.16);
     --rounded: ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif;
@@ -28,7 +28,7 @@
     :root {
       --bg:#000; --cell:#1C1C1E; --fill:rgba(118,118,128,.24); --fill-2:rgba(118,118,128,.32);
       --sep:rgba(84,84,88,.6); --label:#FFF; --label-2:rgba(235,235,245,.6); --label-3:rgba(235,235,245,.3);
-      --tint:#FF9F0A; --tint-ink:#FF9F0A; --tint-fill:#FF9F0A; --on-tint:#000;
+      --red:#FF453A; --tint:#FF9F0A; --tint-ink:#FF9F0A; --tint-fill:#FF9F0A; --on-tint:#000;
       --green:#30D158; --switch-off:#39393D; --hl:#3A3A3C;
       --glass:rgba(30,30,30,.72); --cc:#FFD60A; --cc-track:rgba(118,118,128,.32);
     }
@@ -91,7 +91,13 @@
   .lamp.sel .shade { stroke:var(--tint); stroke-width:1.5; }
   .scene-card text { fill:var(--label-2); font-size:11px; text-anchor:middle; }
 
-  .actions { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; margin-top:10px; }
+  .actions { display:flex; gap:10px; margin-top:10px; }
+  .pill { touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+  .pill.power { flex:1; display:inline-flex; align-items:center; justify-content:center; gap:8px; transition:transform .08s ease-out, background .15s, color .15s; }
+  .pill.power svg { width:18px; height:18px; }
+  .pill.power[aria-pressed="true"] { background:var(--tint-fill); color:var(--on-tint); }
+  .pill.stop { padding:0 20px; background:var(--red); color:#fff; }
+  .pill:active { transform:scale(.95); filter:brightness(.92); }
   .pill { min-height:44px; border-radius:999px; background:var(--fill); font-weight:600; font-size:.9375rem;
           transition:transform .1s ease-out; }
   .pill:active, .tint-btn:active { transform:scale(.97); }
@@ -204,11 +210,12 @@
     <svg id="room" role="group" aria-label="Room: tap a lamp to choose it, double-tap to turn it on or off"></svg>
   </div>
   <div class="actions">
-    <button class="pill primary" onclick="power(true)">Turn on</button>
-    <button class="pill" onclick="power(false)">Turn off</button>
-    <button class="pill" onclick="api({action:'stop'}, 'Effect stopped')">Stop effect</button>
+    <button class="pill power" id="pwrBtn" aria-pressed="false" onclick="togglePower()">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8M7.1 6.3a7.5 7.5 0 1 0 9.8 0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      <span id="pwrLabel">Off</span></button>
+    <button class="pill stop" id="stopBtn" hidden onclick="stopEffects()">Stop effect</button>
   </div>
-  <p class="foot">Tap a lamp to choose it, double-tap to turn it on or off. Tap the desk or bed area to choose that group. Turn on, Turn off, colours, scenes and effects go to the chosen lamps.</p>
+  <p class="foot">Tap a lamp to choose it, double-tap to turn it on or off. Tap the desk or bed area to choose that group. The power button shows whether the chosen lamps are on; tap it to switch them. Colours, scenes and effects go to the chosen lamps.</p>
 
   </section>
   <section class="s-light">
@@ -332,11 +339,27 @@ async function api(body, msg) {
     const j = await post({ bulbs: targets(), ...body });
     const bad = Object.values(j).filter(v => v && v.error).length;
     toast(bad ? `${bad} light${bad > 1 ? 's' : ''} didn't respond. Check they're powered.` : msg || 'Done');
-    if (['power', 'color', 'ct', 'scene', 'bright'].includes(body.action)) setTimeout(refresh, 700);
+    if (['power', 'color', 'ct', 'scene', 'bright', 'sleep', 'breathe', 'pomodoro', 'sunrise', 'stop'].includes(body.action)) setTimeout(refresh, 700);
     return j;
   } catch (e) { toast("Can't reach the lights server."); }
 }
-function power(on) { api({ action: 'power', on }, `${selName()} ${on ? 'on' : 'off'}`); }
+// one button: shows whether the chosen lights are on, and flips them
+function togglePower() {
+  const t = targets(); if (!t.length) return toast('Choose a light first');
+  const on = !t.some(isOn);  // any on -> turn them all off
+  navigator.vibrate?.(10);
+  for (const ip of t) if (state[ip]) state[ip] = [on ? 'on' : 'off', ...state[ip].slice(1)];  // optimistic
+  draw();
+  api({ action: 'power', on }, `${selName()} ${on ? 'on' : 'off'}`);
+}
+const isFlowing = ip => state[ip] && state[ip][5] === '1';
+function stopEffects() {
+  const t = BULBS.filter(isFlowing);  // stop every running effect, chosen or not
+  navigator.vibrate?.(10);
+  for (const ip of t) state[ip][5] = '0';
+  draw();
+  api({ action: 'stop', bulbs: t.length ? t : BULBS }, 'Effect stopped');
+}
 
 // --- room picture + glow
 const esc = t => String(t).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
@@ -421,6 +444,11 @@ function draw() {
   }
   for (const ip of BULBS) setTick($('lamp-' + ip).querySelector('.tk'), [ip]);
   GROUPS.forEach((g, gi) => $('tk-' + gi) && setTick($('tk-' + gi), g.ips));
+  const t = targets(), n = t.filter(isOn).length;
+  $('pwrBtn').setAttribute('aria-pressed', n > 0);
+  $('pwrLabel').textContent = !t.length ? 'Choose a light' : n === 0 ? 'Off' : n === t.length ? 'On' : `${n} of ${t.length} on`;
+  $('pwrBtn').setAttribute('aria-label', `${selName()}: ${n ? 'on' : 'off'}. Tap to turn ${n ? 'off' : 'on'}`);
+  $('stopBtn').hidden = !BULBS.some(isFlowing);
   const allOn = sel.size === BULBS.length; $('allBtn').setAttribute('aria-pressed', allOn); $('allBtn').querySelector('i').textContent = allOn ? '✓' : '';
   $('glow').style.background = on.length
     ? on.map(ip => `radial-gradient(circle at ${SPOTS[ip]}% 20%, ${colourOf(state[ip])} 0, transparent 45%)`).join(',')
