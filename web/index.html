@@ -106,7 +106,7 @@
 
   /* Inset grouped list */
   .list { background:var(--cell); border-radius:12px; overflow:hidden; }
-  .row { display:flex; align-items:center; gap:12px; min-height:44px; padding:10px 16px; position:relative; width:100%; text-align:left; }
+  .row { display:flex; align-items:center; gap:12px; min-height:52px; padding:6px 16px; position:relative; width:100%; text-align:left; }
   .row + .row::before { content:""; position:absolute; top:0; left:16px; right:0; height:.5px; background:var(--sep); }
   .row > span:first-child { flex:1; }
   button.row { color:var(--tint-ink); transition:background .15s; }
@@ -116,7 +116,7 @@
   .pop { appearance:none; -webkit-appearance:none; border:0; background:transparent; color:var(--label-2); text-align:right;
          padding:4px 18px 4px 4px; font-size:1.0625rem; cursor:pointer;
          background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='14' viewBox='0 0 9 14'%3E%3Cpath d='M1 5l3.5-3.5L8 5M1 9l3.5 3.5L8 9' fill='none' stroke='%238E8E93' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right center no-repeat; }
-  .field { border:0; background:var(--fill); border-radius:8px; padding:5px 10px; text-align:right; font-size:1.0625rem; color:var(--label); }
+  .field { border:0; background:var(--fill); border-radius:8px; height:34px; padding:0 10px; text-align:right; font-size:1.0625rem; color:var(--label); }
   .plain { border:0; background:transparent; text-align:right; width:7.5em; font-size:1.0625rem; color:var(--label); }
   .plain::placeholder { color:var(--label-3); }
 
@@ -151,16 +151,19 @@
   .scene i { font-style:normal; width:34px; height:34px; border-radius:50%; display:grid; place-items:center; font-size:1.1rem; background:var(--fill); }
 
   .timer { font-family:var(--rounded); font-variant-numeric:tabular-nums; letter-spacing:-.02em; font-size:3.25rem; font-weight:600;
-           text-align:center; line-height:1; padding:22px 0 6px; }
-  .phase { text-align:center; color:var(--label-2); font-size:.9375rem; padding-bottom:16px; }
-  .days { display:grid; grid-template-columns:repeat(7, 1fr); gap:6px; padding:10px 16px; position:relative; }
+           text-align:center; line-height:1; padding:20px 16px 6px; }
+  .phase { text-align:center; color:var(--label-2); font-size:.9375rem; padding:0 16px 14px; }
+  .days { display:grid; grid-template-columns:repeat(7, 1fr); gap:6px; align-items:center; min-height:52px; padding:0 16px; position:relative; }
   .days::before { content:""; position:absolute; top:0; left:16px; right:0; height:.5px; background:var(--sep); }
-  .days button { aspect-ratio:1; max-width:40px; margin:auto; width:100%; border-radius:50%; background:var(--fill); font-size:.8125rem; font-weight:600; }
+  .days button { width:34px; height:34px; margin:auto; border-radius:50%; background:var(--fill); font-size:.8125rem; font-weight:600; }
   .days button[aria-pressed="true"] { background:var(--tint-fill); color:var(--on-tint); }
-  #meter { height:6px; border-radius:3px; background:var(--fill); overflow:hidden; margin:0 16px 14px; }
+  #meter { flex:0 0 45%; height:6px; border-radius:3px; background:var(--fill); overflow:hidden; }
   #meter div { height:100%; width:0; background:var(--tint); border-radius:3px; transition:width .08s; }
-  code { display:block; margin:6px 0 0; background:var(--cell); border-radius:12px; padding:12px 14px; font:.75rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
-         overflow-x:auto; white-space:pre; user-select:all; -webkit-user-select:all; }
+  .cmd { align-items:flex-start; padding-top:12px; padding-bottom:12px; }
+  .cmd b { display:block; font-weight:400; }
+  code { display:block; margin-top:4px; color:var(--label-2); font:.75rem/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+         white-space:pre-wrap; word-break:break-all; user-select:all; -webkit-user-select:all; }
+  .cmd .link { flex:none; min-height:32px; }
 
   #toast { position:fixed; left:50%; top:calc(env(safe-area-inset-top) + 10px); z-index:10; transform:translateX(-50%) scale(.96);
            padding:10px 18px; border-radius:999px; font-size:.9375rem; font-weight:500; background:var(--glass);
@@ -173,7 +176,10 @@
   /* wider screens: Home-app style grid, room and controls side by side, the rest in columns */
   @media (min-width:720px) {
     main { max-width:1000px; }
-    .grid { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:4px 24px; align-items:start; }
+    .grid { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:4px 24px; align-items:stretch; }
+    .grid > section { display:flex; flex-direction:column; }
+    .grid > section > .list { flex:1; }
+    .grid > section > .list + .foot { min-height:calc(2 * 1.35em); }  /* one- and two-line notes keep cards level */
     .s-room, .s-light, .s-scenes { grid-column:1 / -1; }
     .scenes { grid-template-columns:repeat(4, minmax(0,1fr)); }
   }
@@ -281,7 +287,7 @@
   <h2>Music</h2>
   <div class="list">
     <label class="row"><span>React to music</span><input type="checkbox" role="switch" class="switch" id="musicOn" onchange="musicToggle(this.checked)"></label>
-    <div id="meter" aria-hidden="true"><div></div></div>
+    <div class="row"><span>Level</span><div id="meter" aria-hidden="true"><div></div></div></div>
   </div>
   <p class="foot" id="musicNote">Listens through the microphone: brightness follows the bass and the colour changes on each beat.</p>
 
@@ -299,10 +305,13 @@
   </section>
   <section>
   <h2>Automations</h2>
-  <p class="foot" style="margin:0 4px">Run one of these in Terminal, a Shortcut or after a long task. The first blinks the lights blue, then puts them back:</p>
-  <code id="curl1"></code>
-  <code id="curl2"></code>
-  <p class="foot">App version <span id="ver">…</span>. <button class="link" onclick="update()">Update</button></p>
+  <div class="list">
+    <div class="row cmd"><span><b>Blink blue, then restore</b><code id="curl1"></code></span><button class="link" onclick="copyCmd('curl1')">Copy</button></div>
+    <div class="row cmd"><span><b>Turn everything off</b><code id="curl2"></code></span><button class="link" onclick="copyCmd('curl2')">Copy</button></div>
+    <div class="row"><span>App version</span><span class="val" id="ver">…</span></div>
+    <button class="row" onclick="update()">Update app</button>
+  </div>
+  <p class="foot">Run a command in Terminal, a Shortcut or after a long task.</p>
   </section>
   </div>
 </main>
@@ -604,6 +613,7 @@ async function weather() {
 // --- large title -> bar
 new IntersectionObserver(([e]) => $('bar').classList.toggle('on', !e.isIntersecting), { rootMargin: '-40px 0px 0px 0px' }).observe($('title'));
 
+function copyCmd(id) { navigator.clipboard?.writeText($(id).textContent).then(() => toast('Copied'), () => toast('Select the command to copy it')); }
 $('curl1').textContent = `curl -s -X POST ${location.origin}/api -H 'Content-Type: application/json' -d '{"action":"notify","rgb":3174655}'`;
 $('curl2').textContent = `curl -s -X POST ${location.origin}/api -H 'Content-Type: application/json' -d '{"action":"power","on":false}'`;
 
