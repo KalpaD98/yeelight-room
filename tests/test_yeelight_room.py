@@ -150,6 +150,13 @@ class DiscoveryTest(unittest.TestCase):
         self.assertIsNone(yeelight.parse_ssdp("HTTP/1.1 200 OK\r\nLocation: http://router/\r\n"))
 
 
+class VersionTest(unittest.TestCase):
+    def test_version_follows_page(self):
+        self.assertEqual(server.version(b"a"), server.version(b"a"))
+        self.assertNotEqual(server.version(b"a"), server.version(b"b"))
+        self.assertIn(b"__APP_VERSION__", server.read_page())  # the server fills this in
+
+
 class FlowTest(unittest.TestCase):
     def test_flow_format(self):
         self.assertEqual(server.flow([(1000, server.RGB, 255, 50)], 1, 2), ["cf", 1, 2, "1000,1,255,50"])

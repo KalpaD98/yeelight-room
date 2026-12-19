@@ -315,6 +315,16 @@ def manifest(title):
 MANIFEST = manifest("My room")
 
 
+def read_page():
+    with open(os.path.join(HERE, "web", "index.html"), "rb") as f:
+        return f.read()
+
+
+def version(page):
+    """Short hash of the app page: changes whenever the app changes."""
+    return zlib.crc32(page).to_bytes(4, "big").hex()
+
+
 class Handler(BaseHTTPRequestHandler):
     def reply(self, code, body, ctype):
         self.send_response(code)
@@ -326,8 +336,10 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         p = self.path.split("?")[0]
         if p == "/":
-            with open(os.path.join(HERE, "web", "index.html"), "rb") as f:
-                self.reply(200, f.read(), "text/html; charset=utf-8")
+            page = read_page()
+            self.reply(200, page.replace(b"__APP_VERSION__", version(page).encode()), "text/html; charset=utf-8")
+        elif p == "/version":  # the app compares this with the version it loaded, to offer an update
+            self.reply(200, json.dumps({"version": version(read_page())}).encode(), "application/json")
         elif p == "/manifest.json":
             self.reply(200, MANIFEST, "application/manifest+json")
         elif p in ICONS:

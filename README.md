@@ -154,6 +154,8 @@ Then run `systemctl --user enable --now yeelight-room`.
 | `music_start` / `music` / `music_stop` | `rgb`, `bright` for `music` | Fast updates over the bulbs' music connection, which avoids their limit of about 60 commands a minute. |
 | `alarm_get` / `alarm_set` | `on`, `time` "HH:MM", `minutes`, `days` (0 = Monday) | Reads or saves the sunrise alarm. |
 
+There's also `GET /version`, a short hash of the app page. The app checks it when it opens and whenever you return to it. If the page has changed since you loaded it, an **Update available** button appears. There's also a manual **Update** link at the bottom of the page.
+
 For example, to blink the lights blue when a long command finishes:
 
 ```bash

@@ -66,6 +66,10 @@
   .top #summary { margin:0; }
   .chk { display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:0 12px 0 8px; border-radius:999px;
          background:var(--fill); font-size:.875rem; font-weight:600; transition:transform .08s ease-out, background .15s; }
+  [hidden] { display:none !important; }
+  .link { color:var(--tint-ink); font:inherit; padding:0; }
+  .chk.upd { background:var(--tint-fill); color:var(--on-tint); padding:0 14px; margin-left:auto; }
+  .top { flex-wrap:wrap; }
   .chk:active { transform:scale(.94); }
   .chk i { width:20px; height:20px; border-radius:50%; border:1.5px solid var(--label-2); display:grid; place-items:center;
            font-style:normal; font-size:12px; color:var(--on-tint); }
@@ -192,6 +196,7 @@
   <section class="s-room">
   <div class="top">
     <p id="summary">Checking the lights…</p>
+    <button class="chk upd" id="updBtn" hidden onclick="update()">Update available</button>
     <button class="chk" id="allBtn" aria-pressed="true"><i aria-hidden="true">✓</i>All</button>
   </div>
 
@@ -286,6 +291,7 @@
   <p class="foot" style="margin:0 4px">Run one of these in Terminal, a Shortcut or after a long task. The first blinks the lights blue, then puts them back:</p>
   <code id="curl1"></code>
   <code id="curl2"></code>
+  <p class="foot">App version <span id="ver">…</span>. <button class="link" onclick="update()">Update</button></p>
   </section>
   </div>
 </main>
@@ -568,6 +574,25 @@ new IntersectionObserver(([e]) => $('bar').classList.toggle('on', !e.isIntersect
 
 $('curl1').textContent = `curl -s -X POST ${location.origin}/api -H 'Content-Type: application/json' -d '{"action":"notify","rgb":3174655}'`;
 $('curl2').textContent = `curl -s -X POST ${location.origin}/api -H 'Content-Type: application/json' -d '{"action":"power","on":false}'`;
+
+// --- updates: the server reports a hash of this page; a different hash means a newer app
+const loadedVersion = '__APP_VERSION__';  // filled in by the server
+$('ver').textContent = loadedVersion;
+async function checkVersion() {
+  try {
+    const v = (await fetch('/version', { cache: 'no-store' }).then(r => r.json())).version;
+    $('updBtn').hidden = v === loadedVersion;
+  } catch (e) {}
+}
+async function update() {
+  // ponytail: no service worker today; this clears one if a later version adds it
+  for (const r of await navigator.serviceWorker?.getRegistrations?.() || []) await r.unregister();
+  if (window.caches) for (const k of await caches.keys()) await caches.delete(k);
+  location.reload();
+}
+checkVersion();
+addEventListener('focus', checkVersion);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
 
 tick();
 post({ action: 'config' }).then(cfg => { buildRoom(cfg); refresh(); setInterval(refresh, 15000); })
