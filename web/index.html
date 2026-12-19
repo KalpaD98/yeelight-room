@@ -19,7 +19,7 @@
   :root {
     --bg:#F2F2F7; --cell:#FFFFFF; --fill:rgba(118,118,128,.12); --fill-2:rgba(118,118,128,.2);
     --sep:rgba(60,60,67,.29); --label:#000; --label-2:rgba(60,60,67,.6); --label-3:rgba(60,60,67,.3);
-    --red:#FF3B30; --tint:#FF9500; --tint-ink:#C93400; --tint-fill:#C93400; --on-tint:#fff;
+    --red:#FF3B30; --tint:#FF9500; --tint-ink:#B34D00; --tint-fill:#B34D00; --on-tint:#fff;
     --green:#34C759; --switch-off:#E9E9EA; --hl:#D1D1D6;
     --glass:rgba(249,249,249,.78); --cc:#FFCC00; --cc-track:rgba(118,118,128,.16);
     --rounded: ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif;
@@ -160,7 +160,8 @@
   .scene { display:flex; align-items:center; gap:10px; padding:10px 12px; min-height:56px; border-radius:14px; background:var(--cell);
            text-align:left; font-weight:600; font-size:.9375rem; transition:transform .1s ease-out; }
   .scene:active { transform:scale(.97); }
-  .scene i { font-style:normal; width:34px; height:34px; border-radius:50%; display:grid; place-items:center; font-size:1.1rem; background:var(--fill); }
+  .scene i { font-style:normal; width:34px; height:34px; border-radius:50%; display:grid; place-items:center; flex:none;
+             color:var(--c); background:color-mix(in srgb, var(--c) 16%, transparent); }
 
   .timer { font-family:var(--rounded); font-variant-numeric:tabular-nums; letter-spacing:-.02em; font-size:3.25rem; font-weight:600;
            text-align:center; line-height:1; padding:20px 16px 6px; }
@@ -185,6 +186,38 @@
   #toast.on { opacity:1; transform:translateX(-50%) scale(1); filter:none; }
   .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
 
+  /* phones: a floating Liquid Glass tab bar splits the page into Room, Routines and More (apple-design §4) */
+  #tabs { display:none; }
+  @media (max-width:719px) {
+    #tabs { position:fixed; z-index:6; left:max(16px, env(safe-area-inset-left)); right:max(16px, env(safe-area-inset-right));
+            bottom:calc(env(safe-area-inset-bottom) + 8px); height:62px; border-radius:31px; padding:4px;
+            display:grid; grid-template-columns:repeat(3, 1fr); background:var(--glass);
+            -webkit-backdrop-filter:blur(24px) saturate(180%); backdrop-filter:blur(24px) saturate(180%);
+            box-shadow:0 8px 32px rgba(0,0,0,.18), inset 0 0 0 .5px rgba(255,255,255,.25); }
+    #tabs button { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; border-radius:27px;
+                   font-size:.6875rem; font-weight:600; color:var(--label-2); transition:background .2s, color .2s; }
+    #tabs svg { width:24px; height:24px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; }
+    #tabs [data-go="more"] svg { fill:currentColor; stroke:none; }
+    #tabs button[aria-selected="true"] { color:var(--tint-ink); background:var(--fill); }
+    #tabs button[aria-selected="true"] svg { fill:currentColor; }
+    #tabs button:active { transform:scale(.94); }
+    body { padding-bottom:calc(env(safe-area-inset-bottom) + 96px); }
+    main[data-tab="room"] .grid > section:not([data-tab="room"]),
+    main[data-tab="routines"] .grid > section:not([data-tab="routines"]),
+    main[data-tab="more"] .grid > section:not([data-tab="more"]) { display:none; }
+    main .grid { animation:fade .15s ease-out; }
+    main[data-tab="routines"] .grid > section:first-of-type h2, main[data-tab="more"] .grid > section:first-of-type h2 { margin-top:12px; }
+  }
+  @keyframes fade { from { opacity:0; } }
+
+  /* the room is always shown at night, so lit lamps glow the way they do in a dark room */
+  .scene-card { --cell:#141416; --fill:rgba(255,255,255,.055); --fill-2:rgba(255,255,255,.13); --label-2:rgba(235,235,245,.62);
+                --sep:rgba(84,84,88,.6); --tint:#FF9F0A; --tint-fill:#FF9F0A; --on-tint:#000; color-scheme:dark;
+                background:radial-gradient(120% 90% at 50% 0%, #26262b 0, #141416 70%); box-shadow:inset 0 0 0 .5px rgba(255,255,255,.08); }
+  .scene i svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  .sw button.cur { box-shadow:0 0 0 2.5px var(--cell), 0 0 0 4.5px var(--label); }
+  h2 .hval { float:right; font-size:1.0625rem; font-weight:500; color:var(--label-2); font-variant-numeric:tabular-nums; letter-spacing:0; margin-top:.2em; }
+
   /* wider screens: Home-app style grid, room and controls side by side, the rest in columns */
   @media (min-width:720px) {
     main { max-width:1000px; }
@@ -208,7 +241,7 @@
     .pill:active, .scene:active, .sw button:active { transform:none; }
   }
   @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-    #bar, #toast { -webkit-backdrop-filter:none; backdrop-filter:none; background-color:var(--cell); }
+    #bar, #toast, #tabs { -webkit-backdrop-filter:none; backdrop-filter:none; background-color:var(--cell); }
     #glow { display:none; }
   }
   @media (prefers-contrast: more) { :root { --sep:rgba(60,60,67,.6); } .list, .light-card, .scene { box-shadow:0 0 0 1px var(--sep); } }
@@ -220,7 +253,7 @@
 <main>
   <h1 id="title">Lights</h1>
   <div class="grid">
-  <section class="s-room">
+  <section class="s-room" data-tab="room">
   <div class="top">
     <p id="summary">Checking the lights…</p>
     <button class="chk upd" id="updBtn" hidden onclick="update()">Update available</button>
@@ -233,8 +266,8 @@
   <p class="foot">Tap a lamp to choose it, double-tap to turn it on or off. Tap the desk or bed area to choose that group. Colours, scenes and effects go to the chosen lamps.</p>
 
   </section>
-  <section class="s-light">
-  <h2>Light</h2>
+  <section class="s-light" data-tab="room">
+  <h2>Light <span class="hval" id="brightVal" aria-hidden="true"></span></h2>
   <div class="light-card">
     <div class="cc-wrap">
       <input class="cc" type="range" id="bright" min="1" max="100" value="80" aria-label="Brightness">
@@ -250,12 +283,12 @@
     <button class="pill stop" id="stopBtn" hidden onclick="stopEffects()">Stop effect</button>
   </div>
   </section>
-  <section class="s-scenes">
+  <section class="s-scenes" data-tab="room">
   <h2>Scenes</h2>
   <div class="scenes" id="scenes"></div>
 
   </section>
-  <section>
+  <section data-tab="routines">
   <h2>Wind down</h2>
   <div class="list">
     <label class="row"><span>Sleep fade</span>
@@ -272,7 +305,7 @@
   <p class="foot">The lights run these on their own and switch off at the end, so you can close the app.</p>
 
   </section>
-  <section>
+  <section data-tab="routines">
   <h2>Focus</h2>
   <div class="list">
     <div class="timer" id="pomoClock" role="timer" aria-live="off">25:00</div>
@@ -286,7 +319,7 @@
   <p class="foot">Times are in minutes. The lights blink green when it's time for a break.</p>
 
   </section>
-  <section>
+  <section data-tab="routines">
   <h2>Wake-up</h2>
   <div class="list">
     <label class="row"><span>Sunrise alarm</span><input type="checkbox" role="switch" class="switch" id="alOn" onchange="saveAlarm()"></label>
@@ -299,7 +332,7 @@
   <p class="foot" id="alNote">The computer running the lights server needs to be on and awake.</p>
 
   </section>
-  <section>
+  <section data-tab="more">
   <h2>Music</h2>
   <div class="list">
     <label class="row"><span>React to music</span><input type="checkbox" role="switch" class="switch" id="musicOn" onchange="musicToggle(this.checked)"></label>
@@ -308,7 +341,7 @@
   <p class="foot" id="musicNote">Listens through the microphone: brightness follows the bass and the colour changes on each beat.</p>
 
   </section>
-  <section>
+  <section data-tab="more">
   <h2>Weather</h2>
   <div class="list">
     <label class="row"><span>Latitude</span><input class="plain" id="lat" inputmode="decimal" placeholder="51.51"></label>
@@ -319,7 +352,7 @@
   <p class="foot" id="wxNote">Gold for clear skies, white for clouds, blue for rain, violet for storms, deep blue for a clear night.</p>
 
   </section>
-  <section>
+  <section data-tab="more">
   <h2>Automations</h2>
   <div class="list">
     <div class="row cmd"><span><b>Blink blue, then restore</b><code id="curl1"></code></span><button class="link" onclick="copyCmd('curl1')">Copy</button></div>
@@ -332,6 +365,11 @@
   </section>
   </div>
 </main>
+<nav id="tabs" role="tablist" aria-label="Sections">
+  <button role="tab" data-go="room" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7v8.5a1 1 0 0 1-1 1H15v-6H9v6H4.5a1 1 0 0 1-1-1z"/></svg><span>Room</span></button>
+  <button role="tab" data-go="routines" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><span>Routines</span></button>
+  <button role="tab" data-go="more" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18.5" cy="12" r="1.6"/></svg><span>More</span></button>
+</nav>
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -508,6 +546,7 @@ function draw() {
     ? on.map(ip => `radial-gradient(circle at ${SPOTS[ip]}% 20%, ${colourOf(state[ip])} 0, transparent 45%)`).join(',')
     : 'none';
   const f = targets().find(isOn), first = f && state[f];
+  document.querySelectorAll('#swatches button').forEach(b => b.classList.toggle('cur', !!first && first[2] === '1' && b.dataset.rgb === first[3]));
   if (first && !dragging) { $('bright').value = first[1]; paint($('bright')); }
 }
 async function refresh() {
@@ -520,7 +559,10 @@ async function refresh() {
 
 // --- sliders: tap or drag anywhere, send once on release (bulbs allow ~60 commands/min)
 let dragging = false;
-function paint(el) { el.style.setProperty('--p', (el.value - el.min) / (el.max - el.min) * 100 + '%'); }
+function paint(el) {
+  el.style.setProperty('--p', (el.value - el.min) / (el.max - el.min) * 100 + '%');
+  if (el.id === 'bright') $('brightVal').textContent = el.value + '%';
+}
 function slider(el, send) {
   const set = e => { const r = el.getBoundingClientRect();
     el.value = Math.round(+el.min + (el.max - el.min) * Math.min(1, Math.max(0, (e.clientX - r.left) / r.width))); paint(el); };
@@ -537,14 +579,23 @@ slider($('ct'), v => api({ action: 'ct', value: v, bright: +$('bright').value },
 const SW = [['#FF3B30', 'Red'], ['#FF9500', 'Orange'], ['#FFCC00', 'Yellow'], ['#34C759', 'Green'], ['#30B0C7', 'Teal'],
             ['#007AFF', 'Blue'], ['#AF52DE', 'Purple'], ['#FF2D55', 'Pink']];
 SW.forEach(([c, n]) => { const b = document.createElement('button'); b.style.background = c; b.setAttribute('aria-label', n);
-  b.onclick = () => setColor(c, n); $('swatches').append(b); });
+  b.dataset.rgb = parseInt(c.slice(1), 16); b.onclick = () => setColor(c, n); $('swatches').append(b); });
 $('swatches').insertAdjacentHTML('beforeend', '<label aria-label="More colours"><input type="color" value="#ff7a30" onchange="setColor(this.value, \'Colour\')"></label>');
 function setColor(c, name) { api({ action: 'color', rgb: parseInt(c.slice(1), 16), bright: +$('bright').value }, name + ' set'); }
 
-const SCENES = [['reading', '📖', 'Reading'], ['relax', '🛋️', 'Relax'], ['movie', '🎬', 'Movie'], ['night', '🌙', 'Night light'],
-                ['fireplace', '🔥', 'Fireplace'], ['ocean', '🌊', 'Ocean'], ['aurora', '🌌', 'Aurora'], ['party', '🎉', 'Party']];
-SCENES.forEach(([k, e, n]) => { const b = document.createElement('button'); b.className = 'scene';
-  b.innerHTML = `<i aria-hidden="true">${e}</i>${n}`; b.onclick = () => api({ action: 'scene', name: k }, n + ' on'); $('scenes').append(b); });
+// SF-Symbols-style line glyphs, one colour per scene
+const SCENES = [
+  ['reading', '#FF9F0A', 'Reading', 'M4 5.5c2.5-1 5.5-1 8 .5 2.5-1.5 5.5-1.5 8-.5V19c-2.5-1-5.5-1-8 .5-2.5-1.5-5.5-1.5-8-.5zM12 6v13.5'],
+  ['relax', '#FF6E40', 'Relax', 'M5 11V8a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v3M3 12a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v5H3zM5.5 17v2M18.5 17v2'],
+  ['movie', '#FF375F', 'Movie', 'M3 5.5h18v12H3zM8 20.5h8M10.5 9v5l4-2.5z'],
+  ['night', '#5E5CE6', 'Night light', 'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z'],
+  ['fireplace', '#FF6A1A', 'Fireplace', 'M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.2 1.2-3.8 2.5-5 .2 1.8 1 3 2.3 3.5C11 9 11 6 12 3z'],
+  ['ocean', '#0A84FF', 'Ocean', 'M3 8c2-1.5 3.5-1.5 5.5 0s3.5 1.5 5.5 0 3.5-1.5 5.5 0M3 13c2-1.5 3.5-1.5 5.5 0s3.5 1.5 5.5 0 3.5-1.5 5.5 0M3 18c2-1.5 3.5-1.5 5.5 0s3.5 1.5 5.5 0 3.5-1.5 5.5 0'],
+  ['aurora', '#30D158', 'Aurora', 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.7 1.8 1.8.7-1.8.7L19 20l-.7-1.8-1.8-.7 1.8-.7z'],
+  ['party', '#FF2D92', 'Party', 'M4 20l4-11 7 7zM14 3.5v2M19 5.5 17.5 7M20.5 10.5h-2M15 8.5c1-1 2.5-1 3.5 0'],
+];
+SCENES.forEach(([k, c, n, d]) => { const b = document.createElement('button'); b.className = 'scene'; b.style.setProperty('--c', c);
+  b.innerHTML = `<i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="${d}"/></svg></i>${n}`; b.onclick = () => api({ action: 'scene', name: k }, n + ' on'); $('scenes').append(b); });
 
 // --- focus timer (mirrors the server flow: 0.8 s fade in, work, 2.4 s blink, break, 0.6 s back)
 function pomoToggle() {
@@ -657,6 +708,19 @@ new IntersectionObserver(([e]) => $('bar').classList.toggle('on', !e.isIntersect
 function copyCmd(id) { navigator.clipboard?.writeText($(id).textContent).then(() => toast('Copied'), () => toast('Select the command to copy it')); }
 $('curl1').textContent = `curl -s -X POST ${location.origin}/api -H 'Content-Type: application/json' -d '{"action":"notify","rgb":3174655}'`;
 $('curl2').textContent = `curl -s -X POST ${location.origin}/api -H 'Content-Type: application/json' -d '{"action":"power","on":false}'`;
+
+// --- tabs (phones only; wider screens show everything)
+const scrollOf = {};
+function setTab(t, user) {
+  const main = document.querySelector('main'), was = main.dataset.tab;
+  if (was) scrollOf[was] = scrollY;
+  main.dataset.tab = t; localStorage.tab = t;
+  document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.go === t));
+  if (user) { navigator.vibrate?.(10); main.querySelector('.grid').style.animation = 'none'; main.querySelector('.grid').offsetWidth;
+              main.querySelector('.grid').style.animation = ''; scrollTo(0, scrollOf[t] || 0); }
+}
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => setTab(b.dataset.go, true));
+setTab(['room', 'routines', 'more'].includes(localStorage.tab) ? localStorage.tab : 'room');
 
 // --- updates: the server reports a hash of this page; a different hash means a newer app
 const loadedVersion = '__APP_VERSION__';  // filled in by the server
