@@ -112,6 +112,18 @@
   button.row { color:var(--tint-ink); transition:background .15s; }
   button.row:active { background:var(--hl); }
   .row .val { color:var(--label-2); }
+  button.row[aria-disabled="true"] { color:var(--label-3); cursor:default; }
+  button.row[aria-disabled="true"]:active { background:none; }
+
+  /* breathing guide: a warm orb that grows, holds and shrinks with the lights (4-7-8) */
+  .breath { flex:1; min-height:150px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px;
+            padding:18px 16px 20px; position:relative; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  .breath::before { content:""; position:absolute; top:0; left:16px; right:0; height:.5px; background:var(--sep); }
+  .orb { width:88px; height:88px; border-radius:50%; transform:scale(.5);
+         background:radial-gradient(circle at 38% 34%, #FFF6E6 0, #FFCB8A 38%, #FF9F45 70%, rgba(255,140,40,.35) 100%);
+         box-shadow:0 0 0 10px rgba(255,170,90,.10), 0 0 40px rgba(255,150,60,.45); transition:transform .6s ease-out; }
+  #breathText { color:var(--label-2); font-size:.9375rem; text-align:center; min-height:1.4em; }
+  .breath.on #breathText { color:var(--label); font-weight:600; }
 
   .pop { appearance:none; -webkit-appearance:none; border:0; background:transparent; color:var(--label-2); text-align:right;
          padding:4px 18px 4px 4px; font-size:1.0625rem; cursor:pointer;
@@ -178,7 +190,7 @@
     main { max-width:1000px; }
     .grid { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:4px 24px; align-items:stretch; }
     .grid > section { display:flex; flex-direction:column; }
-    .grid > section > .list { flex:1; }
+    .grid > section > .list { flex:1; display:flex; flex-direction:column; }
     .grid > section > .list + .foot { min-height:calc(2 * 1.35em); }  /* one- and two-line notes keep cards level */
     .s-room, .s-light, .s-scenes { grid-column:1 / -1; }
     .scenes { grid-template-columns:repeat(4, minmax(0,1fr)); }
@@ -251,7 +263,11 @@
     <button class="row" onclick="api({action:'sleep', minutes:+$('fadeMin').value}, 'Fading to off over ' + $('fadeMin').selectedOptions[0].text)">Start sleep fade</button>
     <label class="row"><span>4-7-8 breathing</span>
       <select class="pop" id="cycles"><option value="4">4 breaths</option><option value="8" selected>8 breaths</option><option value="12">12 breaths</option></select></label>
-    <button class="row" onclick="api({action:'breathe', cycles:+$('cycles').value}, 'Breathe in 4, hold 7, out 8')">Start breathing</button>
+    <button class="row" id="breathBtn" onclick="breathToggle()">Start breathing</button>
+    <div class="breath" onclick="breathToggle()">
+      <div class="orb" id="orb" aria-hidden="true"></div>
+      <span id="breathText" aria-live="polite">In for 4, hold for 7, out for 8</span>
+    </div>
   </div>
   <p class="foot">The lights run these on their own and switch off at the end, so you can close the app.</p>
 
@@ -309,7 +325,8 @@
     <div class="row cmd"><span><b>Blink blue, then restore</b><code id="curl1"></code></span><button class="link" onclick="copyCmd('curl1')">Copy</button></div>
     <div class="row cmd"><span><b>Turn everything off</b><code id="curl2"></code></span><button class="link" onclick="copyCmd('curl2')">Copy</button></div>
     <div class="row"><span>App version</span><span class="val" id="ver">…</span></div>
-    <button class="row" onclick="update()">Update app</button>
+    <button class="row" id="updRow" aria-disabled="true" title="You're on the latest version" onclick="if (this.getAttribute('aria-disabled') !== 'true') update()">
+      <span>Update app</span><span class="val" id="updState">Up to date</span></button>
   </div>
   <p class="foot">Run a command in Terminal, a Shortcut or after a long task.</p>
   </section>
@@ -366,7 +383,31 @@ function togglePower() {
   api({ action: 'power', on }, `${selName()} ${on ? 'on' : 'off'}`);
 }
 const isFlowing = ip => state[ip] && state[ip][5] === '1';
+// --- breathing: mirrors the server flow (in 4 s, hold 7 s, out 8 s) so the orb and the lights move together
+let breathTimers = [];
+function breathPhase(text, scale, ms) {
+  $('orb').style.transition = `transform ${ms}ms ease-in-out`; $('orb').style.transform = `scale(${scale})`;
+  $('breathText').textContent = text;
+}
+function breathStop(text = 'In for 4, hold for 7, out for 8') {
+  breathTimers.forEach(clearTimeout); breathTimers = [];
+  breathPhase(text, .5, 600); $('breathBtn').textContent = 'Start breathing'; $('orb').parentNode.classList.remove('on');
+}
+function breathToggle() {
+  if (breathTimers.length) { breathStop(); return api({ action: 'stop' }, 'Breathing stopped'); }
+  const n = +$('cycles').value;
+  if (!sel.size) return toast('Choose a light first');
+  api({ action: 'breathe', cycles: n }, `${n} breaths: in 4, hold 7, out 8`);
+  $('breathBtn').textContent = 'Stop breathing'; $('orb').parentNode.classList.add('on');
+  for (let i = 0, t = 0; i < n; i++, t += 19000) {
+    breathTimers.push(setTimeout(() => breathPhase(`Breathe in (${i + 1} of ${n})`, 1, 4000), t),
+                      setTimeout(() => breathPhase('Hold', 1, 0), t + 4000),
+                      setTimeout(() => breathPhase('Breathe out', .5, 8000), t + 11000));
+  }
+  breathTimers.push(setTimeout(() => breathStop('Well done'), n * 19000));
+}
 function stopEffects() {
+  if (breathTimers.length) breathStop();
   const t = BULBS.filter(isFlowing);  // stop every running effect, chosen or not
   navigator.vibrate?.(10);
   for (const ip of t) state[ip][5] = '0';
@@ -623,7 +664,11 @@ $('ver').textContent = loadedVersion;
 async function checkVersion() {
   try {
     const v = (await fetch('/version', { cache: 'no-store' }).then(r => r.json())).version;
-    $('updBtn').hidden = v === loadedVersion;
+    const fresh = v === loadedVersion;
+    $('updBtn').hidden = fresh;
+    $('updRow').setAttribute('aria-disabled', fresh);
+    $('updRow').title = fresh ? "You're on the latest version" : 'A newer version is ready';
+    $('updState').textContent = fresh ? 'Up to date' : 'New version';
   } catch (e) {}
 }
 async function update() {
