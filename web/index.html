@@ -145,7 +145,7 @@
   .cc::-webkit-slider-thumb { -webkit-appearance:none; width:1px; height:52px; background:transparent; }
   .cc::-moz-range-thumb { width:1px; height:52px; border:0; background:transparent; }
   .cc-wrap { position:relative; }
-  .cc-wrap svg { position:absolute; left:16px; top:15px; width:22px; height:22px; color:rgba(0,0,0,.55); pointer-events:none; }
+  .cc-wrap svg { position:absolute; left:16px; top:calc(50% - 11px); width:22px; height:22px; color:rgba(0,0,0,.55); pointer-events:none; }
   #ct { background:linear-gradient(90deg, #FF8A2A, #FFC98A 30%, #FFF4E5 55%, #DCE8FF); }
   #ct::-webkit-slider-thumb { width:6px; height:36px; border-radius:3px; background:#fff; box-shadow:0 0 0 .5px rgba(0,0,0,.2), 0 2px 6px rgba(0,0,0,.25); }
   #ct::-moz-range-thumb { width:6px; height:36px; border-radius:3px; background:#fff; box-shadow:0 2px 6px rgba(0,0,0,.25); }
@@ -234,7 +234,13 @@
     .grid > section { grid-column:span 4; }
     .grid > .s-room { grid-column:span 7; } .grid > .s-light { grid-column:span 5; } .grid > .s-scenes { grid-column:1 / -1; }
     .scenes { grid-template-columns:repeat(8, minmax(0,1fr)); }
-    .s-light h2:first-child { margin-top:6px; }
+    /* level with the room: heading matches the status row, the card stretches, sliders grow, notes match */
+    .grid > .s-light h2:first-child { margin:0 0 14px; min-height:36px; display:flex; align-items:center; justify-content:space-between; }
+    .grid > .s-light h2 .hval { float:none; margin:0; }
+    .grid > .s-light .light-card { flex:1; grid-template-rows:1fr auto 1fr; }
+    .grid > .s-light .cc-wrap, .grid > .s-light .cc { height:100%; min-height:52px; }
+    .grid > .s-room > .foot, .grid > .s-light > .foot { min-height:calc(2 * 1.35em); }
+    .grid > .s-room .scene-card { margin-bottom:0; }
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before { transition-duration:.01ms !important; }
@@ -263,7 +269,7 @@
   <div class="scene-card">
     <svg id="room" role="group" aria-label="Room: tap a lamp to choose it, double-tap to turn it on or off"></svg>
   </div>
-  <p class="foot">Tap a lamp to choose it, double-tap to turn it on or off. Tap the desk or bed area to choose that group. Colours, scenes and effects go to the chosen lamps.</p>
+  <p class="foot">Tap a lamp to choose it, double-tap to turn it on or off. Tap the desk or bed area to choose that group.</p>
 
   </section>
   <section class="s-light" data-tab="room">
@@ -282,6 +288,7 @@
       <span id="pwrLabel">Off</span></button>
     <button class="pill stop" id="stopBtn" hidden onclick="stopEffects()">Stop effect</button>
   </div>
+  <p class="foot">Colours, scenes and effects go to the chosen lamps.</p>
   </section>
   <section class="s-scenes" data-tab="room">
   <h2>Scenes</h2>
