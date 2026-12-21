@@ -149,9 +149,9 @@
     .cc { transition:box-shadow .15s; } .cc:hover { box-shadow:0 0 0 2px var(--fill-2); }
   }
   .cc-wrap svg { position:absolute; left:16px; top:calc(50% - 11px); width:22px; height:22px; color:rgba(0,0,0,.55); pointer-events:none; }
-  #ct { background:linear-gradient(90deg, #FF8A2A, #FFC98A 30%, #FFF4E5 55%, #DCE8FF); }
-  #ct::-webkit-slider-thumb { width:6px; height:36px; border-radius:3px; background:#fff; box-shadow:0 0 0 .5px rgba(0,0,0,.2), 0 2px 6px rgba(0,0,0,.25); }
-  #ct::-moz-range-thumb { width:6px; height:36px; border-radius:3px; background:#fff; box-shadow:0 2px 6px rgba(0,0,0,.25); }
+  #ct, .ctrack { background:linear-gradient(90deg, #FF8A2A, #FFC98A 30%, #FFF4E5 55%, #DCE8FF); }
+  #ct::-webkit-slider-thumb, .ctrack::-webkit-slider-thumb { width:6px; height:36px; border-radius:3px; background:#fff; box-shadow:0 0 0 .5px rgba(0,0,0,.2), 0 2px 6px rgba(0,0,0,.25); }
+  #ct::-moz-range-thumb, .ctrack::-moz-range-thumb { width:6px; height:36px; border-radius:3px; background:#fff; box-shadow:0 2px 6px rgba(0,0,0,.25); }
   .light-card { background:var(--cell); border-radius:12px; padding:16px; display:grid; gap:14px; }
   .sw { display:grid; grid-template-columns:repeat(9, 1fr); gap:8px; }
   .sw button, .sw label { aspect-ratio:1; border-radius:50%; position:relative; transition:transform .1s ease-out; }
@@ -188,6 +188,36 @@
            transition:opacity .25s, transform .35s cubic-bezier(.3,1.3,.5,1), filter .25s; max-width:calc(100% - 32px); }
   #toast.on { opacity:1; transform:translateX(-50%) scale(1); filter:none; }
   .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+
+  /* sheet: slides up from the bottom on phones (drag the grabber down to close), a centred dialog on wider screens */
+  #scrim { position:fixed; inset:0; z-index:8; background:rgba(0,0,0,.38); opacity:0; transition:opacity .25s; }
+  #sheet { position:fixed; z-index:9; left:0; right:0; bottom:0; max-height:min(88dvh, 88%); overflow:auto; overscroll-behavior-y:contain;
+           background:var(--bg); border-radius:16px 16px 0 0; padding:0 max(16px, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 20px) max(16px, env(safe-area-inset-left));
+           transform:translateY(100%); transition:transform .38s cubic-bezier(.2,.9,.25,1); box-shadow:0 -8px 40px rgba(0,0,0,.25); outline:none; }
+  .sheet-in #scrim { opacity:1; } .sheet-in #sheet { transform:none; }
+  .grab { display:flex; justify-content:center; padding:8px 0 6px; touch-action:none; cursor:grab; }
+  .grab i { width:36px; height:5px; border-radius:3px; background:var(--fill-2); }
+  .sheet-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:2px 0 14px; }
+  .sheet-head h3 { margin:0; font-size:1.0625rem; font-weight:600; }
+  .sheet-head .link { min-height:44px; font-weight:600; }
+  #sheet .light-card, #sheet .list + .list, #sheet .list + .pill, #sheet .pill + .list { margin-top:14px; }
+  #sheet .pill { width:100%; }
+  .pill.go { background:var(--tint-fill); color:var(--on-tint); }
+  button.row.danger { color:var(--red); }
+  .row .field-text { flex:1; border:0; background:transparent; font-size:1.0625rem; color:var(--label); min-width:0; }
+  .row.sub > span:first-child { padding-left:14px; color:var(--label-2); }
+  .row small { display:block; color:var(--label-2); font-size:.8125rem; }
+  .row .chev { color:var(--label-3); font-size:1.2rem; }
+  a.link-row { color:var(--tint-ink); text-decoration:none; }
+  .scene.custom i { --c:var(--tint); }
+  .scene.add { color:var(--tint-ink); font-weight:600; background:transparent; box-shadow:inset 0 0 0 1.5px var(--fill-2); }
+  .lamp, .scene { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
+  @media (min-width:720px) {
+    #sheet { left:50%; right:auto; top:50%; bottom:auto; width:min(480px, calc(100% - 64px)); border-radius:16px; padding-top:16px;
+             transform:translate(-50%, -46%) scale(.97); opacity:0; transition:transform .25s ease-out, opacity .2s; }
+    .sheet-in #sheet { transform:translate(-50%, -50%); opacity:1; }
+    .grab { display:none; }
+  }
 
   /* phones: a floating Liquid Glass tab bar splits the page into Room, Routines and More (apple-design §4) */
   #tabs { display:none; }
@@ -342,6 +372,12 @@
   <p class="foot" id="alNote">The computer running the lights server needs to be on and awake.</p>
 
   </section>
+  <section data-tab="routines">
+  <h2>Schedules</h2>
+  <div class="list" id="schedList"></div>
+  <p class="foot">Run a scene, a warm light or on/off at a set time, or at sunrise or sunset. Sunrise and sunset use the location in Settings.</p>
+
+  </section>
   <section data-tab="more">
   <h2>Music</h2>
   <div class="list">
@@ -354,12 +390,36 @@
   <section data-tab="more">
   <h2>Weather</h2>
   <div class="list">
+    <button class="row" onclick="weather()">Show today's weather</button>
+  </div>
+  <p class="foot" id="wxNote">Uses the location in Settings. Gold for clear skies, white for clouds, blue for rain, violet for storms, deep blue for a clear night.</p>
+
+  </section>
+  <section data-tab="more">
+  <h2>Settings</h2>
+  <div class="list">
+    <label class="row" id="loginRow"><span>Start at login</span><input type="checkbox" role="switch" class="switch" id="setLogin"></label>
+    <label class="row"><span>Adaptive Lighting</span><input type="checkbox" role="switch" class="switch" id="setAdaptive"></label>
+    <label class="row" id="followRow"><span>Follow my Mac</span><input type="checkbox" role="switch" class="switch" id="setFollow"></label>
+    <label class="row sub" id="followGroupRow"><span>Lights</span><select class="pop" id="setFollowGroup"></select></label>
+    <label class="row sub" id="followIdleRow"><span>Off when idle for</span>
+      <select class="pop" id="setFollowIdle"><option value="5">5 min</option><option value="10">10 min</option><option value="20">20 min</option><option value="30">30 min</option></select></label>
+    <label class="row" id="syncRow"><span>Screen sync</span>
+      <select class="pop" id="setSync"><option value="off">Off</option><option value="videos">While a video plays</option><option value="always">Always</option></select></label>
     <label class="row"><span>Latitude</span><input class="plain" id="lat" inputmode="decimal" placeholder="51.51"></label>
     <label class="row"><span>Longitude</span><input class="plain" id="lon" inputmode="decimal" placeholder="-0.13"></label>
     <button class="row" onclick="locate()">Use current location</button>
-    <button class="row" onclick="weather()">Show today's weather</button>
+    <div class="row"><span>Secure connection</span><span class="val" id="httpsState">Not set up</span></div>
+    <a class="row link-row" id="httpsRow" hidden>Open the secure version</a>
+    <a class="row link-row" id="caRow" href="/ca.crt" hidden>Install certificate on this device</a>
   </div>
-  <p class="foot" id="wxNote">Gold for clear skies, white for clouds, blue for rain, violet for storms, deep blue for a clear night.</p>
+  <p class="foot" id="setNote">Adaptive Lighting moves white light from warm at night to cooler at midday, and pauses for a lamp you've set by hand until you next switch it on. Follow my Mac turns those lights off when your Mac is idle or its lid closes, and back on when you return. Screen sync needs Screen Recording permission for Python in System Settings. For a secure connection, install the certificate on this device first, then open the secure version.</p>
+
+  </section>
+  <section data-tab="more">
+  <h2>Siri and Shortcuts</h2>
+  <div class="list" id="siriList"></div>
+  <p class="foot">In the Shortcuts app, add <b>Get Contents of URL</b> with the address above. Set Method to POST and Request Body to JSON, then add each field shown. Name the shortcut what you'll say to Siri, for example "Bedtime".</p>
 
   </section>
   <section data-tab="more">
@@ -380,6 +440,11 @@
   <button role="tab" data-go="routines" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><span>Routines</span></button>
   <button role="tab" data-go="more" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18.5" cy="12" r="1.6"/></svg><span>More</span></button>
 </nav>
+<div id="scrim" hidden onclick="closeSheet()"></div>
+<div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" tabindex="-1" hidden>
+  <div class="grab" aria-hidden="true"><i></i></div>
+  <div id="sheetBody"></div>
+</div>
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -532,7 +597,13 @@ function draw() {
     g.querySelector('.halo').style.fill = c; g.querySelector('.shade').style.fill = c;
     g.setAttribute('aria-pressed', sel.has(ip)); g.setAttribute('aria-label', `${NAMES[ip]}, ${lit ? 'on' : 'off'}`);
     // tap = choose; double tap = power. The second tap of a double undoes the first tap's choice.
+    // press and hold (or right-click) a lamp for its own controls
+    g.onpointerdown = () => { clearTimeout(g._hold); g._held = false;
+      g._hold = setTimeout(() => { g._held = true; navigator.vibrate?.(15); lampSheet(ip); }, 500); };
+    g.onpointerup = g.onpointerleave = g.onpointercancel = () => clearTimeout(g._hold);
+    g.oncontextmenu = e => { e.preventDefault(); clearTimeout(g._hold); lampSheet(ip); };
     g.onclick = () => {
+      if (g._held) { g._held = false; return; }  // the hold already opened the sheet
       sel.has(ip) ? sel.delete(ip) : sel.add(ip); navigator.vibrate?.(10);
       const now = Date.now(), dbl = now - (g._t || 0) < 350; g._t = dbl ? 0 : now;
       if (dbl) {
@@ -702,16 +773,14 @@ async function musicToggle(on) {
 }
 
 // --- weather
-$('lat').value = localStorage.lat || ''; $('lon').value = localStorage.lon || '';
 function locate() {
-  if (!navigator.geolocation || !isSecureContext) return toast('Location only works on the computer running the server. Type the coordinates here instead.');
-  navigator.geolocation.getCurrentPosition(p => { $('lat').value = p.coords.latitude.toFixed(2); $('lon').value = p.coords.longitude.toFixed(2); },
+  if (!navigator.geolocation || !isSecureContext) return toast('Location needs the secure (https) address or the computer running the server. Type the coordinates instead.');
+  navigator.geolocation.getCurrentPosition(p => { $('lat').value = p.coords.latitude.toFixed(2); $('lon').value = p.coords.longitude.toFixed(2); saveLocation(); },
                                            () => toast('Location access was refused'));
 }
 async function weather() {
   const lat = $('lat').value.trim(), lon = $('lon').value.trim();
-  if (!lat || !lon) return toast('Enter a latitude and longitude first');
-  localStorage.lat = lat; localStorage.lon = lon;
+  if (!lat || !lon) return toast('Add your location in Settings first');
   try {
     const w = (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&current=temperature_2m,weather_code,is_day`).then(r => r.json())).current;
     const c = w.weather_code;
@@ -729,6 +798,202 @@ new IntersectionObserver(([e]) => $('bar').classList.toggle('on', !e.isIntersect
 function copyCmd(id) { navigator.clipboard?.writeText($(id).textContent).then(() => toast('Copied'), () => toast('Select the command to copy it')); }
 $('curl1').textContent = `curl -s -X POST ${location.origin}/api -H 'Content-Type: application/json' -d '{"action":"notify","rgb":3174655}'`;
 $('curl2').textContent = `curl -s -X POST ${location.origin}/api -H 'Content-Type: application/json' -d '{"action":"power","on":false}'`;
+
+// ================================================================ sheet
+// One sheet for everything that needs a moment of focus: a lamp's own controls, naming a scene,
+// editing a schedule. Closes on Done, the scrim, Esc, the back gesture, or by dragging it down.
+function openSheet(html, title) {
+  $('sheetBody').innerHTML = `<div class="sheet-head"><h3 id="sheetTitle">${esc(title)}</h3><button class="link" onclick="closeSheet()">Done</button></div>` + html;
+  $('sheet').hidden = $('scrim').hidden = false;
+  requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('sheet-in')));
+  if (!history.state?.sheet) history.pushState({ sheet: 1 }, '');
+  $('sheet').focus();
+}
+function closeSheet(fromBack) {
+  if ($('sheet').hidden) return;
+  document.body.classList.remove('sheet-in');
+  $('sheet').style.transform = '';
+  setTimeout(() => { if (!document.body.classList.contains('sheet-in')) $('sheet').hidden = $('scrim').hidden = true; }, 300);
+  if (!fromBack && history.state?.sheet) history.back();
+}
+addEventListener('popstate', () => closeSheet(true));
+addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+(() => {  // drag the grabber down to dismiss; a quick flick or more than a third of the way closes it
+  const g = document.querySelector('.grab'); let y0 = 0, t0 = 0, dy = 0;
+  g.addEventListener('pointerdown', e => { y0 = e.clientY; t0 = performance.now(); dy = 0; g.setPointerCapture(e.pointerId);
+                                          $('sheet').style.transition = 'none'; });
+  g.addEventListener('pointermove', e => { if (!g.hasPointerCapture(e.pointerId)) return;
+    dy = e.clientY - y0; $('sheet').style.transform = `translateY(${dy > 0 ? dy : -Math.sqrt(-dy) * 2}px)`; });  // resists upward
+  g.addEventListener('pointerup', () => {
+    $('sheet').style.transition = '';
+    const v = dy / (performance.now() - t0);  // px per ms
+    if (dy > $('sheet').offsetHeight / 3 || v > 0.6) closeSheet(); else $('sheet').style.transform = '';
+  });
+})();
+
+// ================================================================ a lamp's own controls (press and hold a lamp)
+function lampSheet(ip) {
+  const s = state[ip], name = NAMES[ip];
+  if (!s) return toast(`${name} isn't responding`);
+  openSheet(`
+    <div class="list"><label class="row"><span>Power</span><input type="checkbox" role="switch" class="switch" id="lsOn" ${isOn(ip) ? 'checked' : ''}></label></div>
+    <div class="light-card">
+      <div class="cc-wrap"><input class="cc" type="range" id="lsBright" min="1" max="100" value="${s[1]}" aria-label="Brightness of ${esc(name)}">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></div>
+      <div class="sw" id="lsSw"></div>
+      <input class="cc ctrack" type="range" id="lsCt" min="1700" max="6500" value="${s[2] === '2' ? s[4] : 2700}" aria-label="White temperature of ${esc(name)}">
+    </div>`, name);
+  const one = (body, msg) => api({ ...body, bulbs: [ip] }, msg);
+  $('lsOn').onchange = e => { navigator.vibrate?.(10); state[ip][0] = e.target.checked ? 'on' : 'off'; draw();
+                              one({ action: 'power', on: e.target.checked }, `${name} ${e.target.checked ? 'on' : 'off'}`); };
+  slider($('lsBright'), v => one({ action: 'bright', value: v }, `${name} ${v}%`));
+  slider($('lsCt'), v => one({ action: 'ct', value: v, bright: +$('lsBright').value }, `${name} ${v < 3500 ? 'warm' : v < 5000 ? 'neutral' : 'cool'} white`));
+  SW.forEach(([c, n]) => { const b = document.createElement('button'); b.style.background = c; b.setAttribute('aria-label', n);
+    b.classList.toggle('cur', s[2] === '1' && +s[3] === parseInt(c.slice(1), 16));
+    b.onclick = () => one({ action: 'color', rgb: parseInt(c.slice(1), 16), bright: +$('lsBright').value }, `${name}: ${n.toLowerCase()}`); $('lsSw').append(b); });
+}
+
+// ================================================================ settings (saved on the server, in settings.json)
+let S = { schedules: [], custom_scenes: [], follow: { on: false, group: 0, idle: 10 } };
+async function loadSettings() {
+  try { S = await post({ action: 'settings_get' }); } catch (e) { return; }
+  renderSettings(); renderCustomScenes(); renderSchedules(); renderSiri();
+}
+async function saveSettings(patch, msg, extra = {}) {
+  try { S = await post({ action: 'settings_set', settings: patch, ...extra }); toast(msg); }
+  catch (e) { toast(e.message.includes('Error(') ? e.message.replace(/^\w+Error\('(.*)'\)$/, '$1') : "Couldn't save that setting"); }
+  renderSettings(); renderSchedules();
+}
+function renderSettings() {
+  $('loginRow').hidden = $('followRow').hidden = $('syncRow').hidden = !S.mac;  // these rely on macOS tools
+  $('setLogin').checked = S.login; $('setAdaptive').checked = S.adaptive; $('setFollow').checked = S.follow.on;
+  $('followGroupRow').hidden = $('followIdleRow').hidden = !S.mac || !S.follow.on;
+  $('setFollowGroup').innerHTML = GROUPS.map((g, i) => `<option value="${i}">${esc(g.name)}</option>`).join('');
+  $('setFollowGroup').value = S.follow.group; $('setFollowIdle').value = S.follow.idle; $('setSync').value = S.sync;
+  if (document.activeElement !== $('lat') && document.activeElement !== $('lon')) { $('lat').value = S.lat ?? ''; $('lon').value = S.lon ?? ''; }
+  const secure = location.protocol === 'https:';
+  $('httpsState').textContent = secure ? 'On' : S.https_port ? 'Available' : 'Not set up';
+  $('httpsRow').hidden = secure || !S.https_port; $('httpsRow').href = `https://${S.host}:${S.https_port}/`;
+  $('caRow').hidden = secure || !S.https_port;
+}
+$('setLogin').onchange = e => saveSettings({}, e.target.checked ? 'Starts when you log in' : "Won't start at login", { login: e.target.checked });
+$('setAdaptive').onchange = e => saveSettings({ adaptive: e.target.checked }, e.target.checked ? 'Adaptive Lighting on' : 'Adaptive Lighting off');
+$('setFollow').onchange = e => saveSettings({ follow: { on: e.target.checked } }, e.target.checked ? 'Following your Mac' : 'No longer following your Mac');
+$('setFollowGroup').onchange = e => saveSettings({ follow: { group: +e.target.value } }, `${GROUPS[+e.target.value].name} follows your Mac`);
+$('setFollowIdle').onchange = e => saveSettings({ follow: { idle: +e.target.value } }, `Off after ${e.target.value} idle minutes`);
+$('setSync').onchange = e => saveSettings({ sync: e.target.value }, { off: 'Screen sync off', videos: 'Syncs while a video plays', always: 'Screen sync on' }[e.target.value]);
+const saveLocation = () => saveSettings({ lat: $('lat').value.trim(), lon: $('lon').value.trim() }, 'Location saved');
+$('lat').onchange = $('lon').onchange = () => { if ($('lat').value.trim() && $('lon').value.trim()) saveLocation(); };
+
+// ================================================================ your own scenes
+function renderCustomScenes() {
+  document.querySelectorAll('.scene.custom, .scene.add').forEach(b => b.remove());
+  const star = 'M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z';
+  for (const name of S.custom_scenes || []) {
+    const b = document.createElement('button'); b.className = 'scene custom';
+    b.innerHTML = `<i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="${star}"/></svg></i>${esc(name)}`;
+    holdable(b, () => customSceneSheet(name));
+    b.onclick = () => { if (!b._held) api({ action: 'scene_apply', name }, `${name} on`); b._held = false; };
+    $('scenes').append(b);
+  }
+  const add = document.createElement('button'); add.className = 'scene add';
+  add.innerHTML = `<i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></i>Save current look`;
+  add.onclick = () => {
+    openSheet(`<div class="list"><label class="row"><input class="field-text" id="scName" maxlength="30" placeholder="Scene name" enterkeyhint="done" autocomplete="off"></label></div>
+      <button class="pill go" id="scSave">Save scene</button>`, 'Save current look');
+    $('scName').focus();
+    const save = async () => {
+      const name = $('scName').value.trim(); if (!name) return toast('Give the scene a name');
+      try { S.custom_scenes = (await post({ action: 'scene_save', name })).custom_scenes; toast(`${name} saved`); closeSheet(); renderCustomScenes(); renderSiri(); }
+      catch (e) { toast(e.message.includes('built-in') ? 'That name is taken by a built-in scene' : "Couldn't save the scene"); }
+    };
+    $('scSave').onclick = save; $('scName').onkeydown = e => { if (e.key === 'Enter') save(); };
+  };
+  $('scenes').append(add);
+}
+function holdable(el, onHold) {  // press and hold, or right-click, for more options
+  el.addEventListener('pointerdown', () => { clearTimeout(el._t); el._held = false; el._t = setTimeout(() => { el._held = true; navigator.vibrate?.(15); onHold(); }, 500); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => el.addEventListener(t, () => clearTimeout(el._t)));
+  el.addEventListener('contextmenu', e => { e.preventDefault(); clearTimeout(el._t); onHold(); });
+}
+function customSceneSheet(name) {
+  openSheet(`<button class="pill go" id="csApply">Turn on ${esc(name)}</button>
+    <div class="list"><button class="row danger" id="csDel">Delete scene</button></div>`, name);
+  $('csApply').onclick = () => { api({ action: 'scene_apply', name }, `${name} on`); closeSheet(); };
+  confirmTap($('csDel'), 'Tap again to delete', async () => {
+    S.custom_scenes = (await post({ action: 'scene_delete', name })).custom_scenes; toast(`${name} deleted`); closeSheet(); renderCustomScenes(); renderSiri();
+  });
+}
+function confirmTap(btn, ask, run) {  // destructive actions: the first tap asks, a second within 4 s does it
+  const label = btn.textContent;
+  btn.onclick = () => {
+    if (btn._armed) return run();
+    btn._armed = true; btn.textContent = ask; navigator.vibrate?.([0, 30, 40, 30]);
+    setTimeout(() => { btn._armed = false; btn.textContent = label; }, 4000);
+  };
+}
+
+// ================================================================ schedules
+const offsetText = m => m === 0 ? '' : `${Math.abs(m)} min ${m < 0 ? 'before' : 'after'} `;
+const daysText = d => d.length === 7 ? 'Every day' : d.join() === '0,1,2,3,4' ? 'Weekdays' : d.join() === '5,6' ? 'Weekends'
+                    : d.length ? d.map(i => DAYS[i][1].slice(0, 3)).join(', ') : 'Never';
+const doText = d => d === 'on' ? 'turn on' : d === 'off' ? 'turn off' : d === 'warm' ? 'warm white'
+                  : (SCENES.find(x => 'scene:' + x[0] === d)?.[2] || d.slice(6));
+function renderSchedules() {
+  const list = $('schedList'); list.innerHTML = '';
+  (S.schedules || []).forEach((r, i) => {
+    const b = document.createElement('button'); b.className = 'row';
+    const when = r.when === 'sunrise' || r.when === 'sunset' ? `${offsetText(r.offset)}${r.when}` : r.when;
+    b.innerHTML = `<span><span style="color:var(--label)">${esc(when[0].toUpperCase() + when.slice(1))}</span>
+      <small>${esc(daysText(r.days))}, ${esc(r.group < 0 ? 'all lights' : GROUPS[r.group]?.name || 'all lights')}: ${esc(doText(r.do))}</small></span><span class="chev" aria-hidden="true">›</span>`;
+    b.onclick = () => scheduleSheet(i);
+    list.append(b);
+  });
+  const add = document.createElement('button'); add.className = 'row'; add.textContent = 'Add schedule'; add.onclick = () => scheduleSheet(-1);
+  list.append(add);
+}
+function scheduleSheet(i) {
+  const r = i >= 0 ? S.schedules[i] : { when: 'sunset', offset: 0, days: [0, 1, 2, 3, 4, 5, 6], group: -1, do: 'warm' };
+  const kind = r.when === 'sunrise' || r.when === 'sunset' ? r.when : 'time';
+  const opt = (v, t, cur) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${esc(t)}</option>`;
+  const actions = [['on', 'Turn on'], ['off', 'Turn off'], ['warm', 'Warm white'], ...SCENES.map(x => ['scene:' + x[0], x[2]]),
+                   ...(S.custom_scenes || []).map(n => ['scene:' + n, n])];
+  openSheet(`<div class="list">
+      <label class="row"><span>When</span><select class="pop" id="shKind">${opt('time', 'At a time', kind)}${opt('sunrise', 'Sunrise', kind)}${opt('sunset', 'Sunset', kind)}</select></label>
+      <label class="row" id="shTimeRow"><span>Time</span><input type="time" class="field" id="shTime" value="${kind === 'time' ? r.when : '22:30'}"></label>
+      <label class="row" id="shOffRow"><span>Offset</span><select class="pop" id="shOff">${[-60, -30, -15, 0, 15, 30, 60].map(m => opt(m, m ? `${Math.abs(m)} min ${m < 0 ? 'before' : 'after'}` : 'Right then', r.offset)).join('')}</select></label>
+      <div class="days" id="shDays" role="group" aria-label="Repeat on"></div>
+      <label class="row"><span>Lights</span><select class="pop" id="shGroup">${opt(-1, 'All lights', r.group)}${GROUPS.map((g, gi) => opt(gi, g.name, r.group)).join('')}</select></label>
+      <label class="row"><span>Do</span><select class="pop" id="shDo">${actions.map(([v, t]) => opt(v, t, r.do)).join('')}</select></label>
+    </div>
+    <button class="pill go" id="shSave">${i >= 0 ? 'Save changes' : 'Add schedule'}</button>
+    ${i >= 0 ? '<div class="list"><button class="row danger" id="shDel">Delete schedule</button></div>' : ''}`, i >= 0 ? 'Edit schedule' : 'New schedule');
+  const days = new Set(r.days);
+  const drawDaysIn = () => { $('shDays').innerHTML = ''; DAYS.forEach(([d, full], di) => { const b = document.createElement('button');
+    b.textContent = d; b.setAttribute('aria-label', full); b.setAttribute('aria-pressed', days.has(di));
+    b.onclick = () => { days.has(di) ? days.delete(di) : days.add(di); drawDaysIn(); }; $('shDays').append(b); }); };
+  const showKind = () => { $('shTimeRow').hidden = $('shKind').value !== 'time'; $('shOffRow').hidden = $('shKind').value === 'time'; };
+  $('shKind').onchange = showKind; showKind(); drawDaysIn();
+  $('shSave').onclick = () => {
+    const k = $('shKind').value, rule = { when: k === 'time' ? $('shTime').value : k, offset: k === 'time' ? 0 : +$('shOff').value,
+                                          days: [...days].sort(), group: +$('shGroup').value, do: $('shDo').value };
+    if ((k === 'sunrise' || k === 'sunset') && S.lat == null) toast('Add your location in Settings for exact sun times');
+    const list = [...S.schedules]; i >= 0 ? list.splice(i, 1, rule) : list.push(rule);
+    saveSettings({ schedules: list }, i >= 0 ? 'Schedule saved' : 'Schedule added'); closeSheet();
+  };
+  if (i >= 0) confirmTap($('shDel'), 'Tap again to delete', () => {
+    const list = [...S.schedules]; list.splice(i, 1); saveSettings({ schedules: list }, 'Schedule deleted'); closeSheet(); });
+}
+
+// ================================================================ Siri and Shortcuts
+function renderSiri() {
+  const base = location.hostname === 'localhost' || location.hostname === '127.0.0.1' ? `http://${S.host || location.hostname}:${location.port}` : location.origin;
+  const recipes = [['Turn everything off', { action: 'power', on: false }], ['Night light', { action: 'scene', name: 'night' }],
+                   ['Relax', { action: 'scene', name: 'relax' }], ...(S.custom_scenes || []).map(n => [n, { action: 'scene_apply', name: n }])];
+  $('siriList').innerHTML = `<div class="row cmd"><span><b>Address</b><code id="siriUrl">${esc(base)}/api</code></span><button class="link" onclick="copyCmd('siriUrl')">Copy</button></div>`
+    + recipes.map(([n, body], i) => `<div class="row cmd"><span><b>${esc(n)}</b><code id="siri${i}">${esc(JSON.stringify(body))}</code></span>
+       <button class="link" onclick="copyCmd('siri${i}')">Copy</button></div>`).join('');
+}
 
 // --- tabs (phones only; wider screens show everything)
 const scrollOf = {};
@@ -763,11 +1028,12 @@ async function update() {
   location.reload();
 }
 checkVersion();
+if (isSecureContext && location.hostname !== 'localhost' && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
 addEventListener('focus', checkVersion);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
 
 tick();
-post({ action: 'config' }).then(cfg => { buildRoom(cfg); refresh(); setInterval(refresh, 15000); })
+post({ action: 'config' }).then(cfg => { buildRoom(cfg); refresh(); setInterval(refresh, 15000); loadSettings(); })
   .catch(() => { $('summary').textContent = "Can't reach the lights server"; });
 post({ action: 'alarm_get' }).then(showAlarm).catch(() => {});
 </script>

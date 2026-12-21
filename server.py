@@ -16,10 +16,14 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
-from yeelight import cmd
+import automations
+from yeelight import cmd, local_hostname
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ALARM_FILE = os.environ.get("YEELIGHT_ROOM_ALARM", os.path.join(HERE, "alarm.json"))
+SCENES_FILE = os.environ.get("YEELIGHT_ROOM_SCENES", os.path.join(HERE, "scenes.json"))  # your saved scenes
+CERT_DIR = os.path.join(HERE, "certs")  # made by `python3 yeelight.py cert`; turns on HTTPS
+HOSTNAME = local_hostname()  # e.g. my-mac.local, for the addresses shown in the app
 STYLES, ARTS = {"table", "wall", "ceiling"}, {None, "desk", "bed"}
 pool = ThreadPoolExecutor(8)
 CONFIG, BULBS = {}, []  # set by configure()
@@ -245,11 +249,77 @@ def alarm_loop():
         time.sleep(15)
 
 
+# --- your own scenes: a snapshot of every light (on/off, brightness, colour or white), saved by name
+def load_scenes():
+    try:
+        with open(SCENES_FILE) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def save_scene(name, snapshot):
+    name = str(name).strip()
+    if not 1 <= len(name) <= 30:
+        raise ValueError("a scene name needs 1 to 30 characters")
+    if name.lower() in SCENES:
+        raise ValueError(f'"{name}" is a built-in scene; pick another name')
+    scenes = load_scenes()
+    scenes[name] = {ip: st for ip, st in snapshot.items() if isinstance(st, list)}
+    with open(SCENES_FILE, "w") as f:
+        json.dump(scenes, f, indent=2)
+    return scenes
+
+
+def apply_scene(name, bulbs):
+    """Put each light back to how it was when the scene was saved."""
+    saved = load_scenes()[name]  # KeyError -> 400 for an unknown name
+
+    def one(ip, i):
+        st = saved[ip]
+        if st[0] == "off":
+            return cmd(ip, "set_power", "off", "smooth", 500)
+        if st[2] == "1":
+            return cmd(ip, "set_scene", "color", int(st[3]), int(st[1]))
+        return cmd(ip, "set_scene", "ct", int(st[4]), int(st[1]))
+    return each([ip for ip in bulbs if ip in saved], one)
+
+
+def settings_view():
+    """Everything the Settings screen shows: saved settings plus what this computer can do."""
+    https = os.path.exists(os.path.join(CERT_DIR, "server.crt"))
+    return {**automations.load_settings(), "login": automations.login_enabled(), "mac": automations.IS_MAC,
+            "https_port": CONFIG.get("https_port", CONFIG["port"] + 1) if https else None,
+            "host": HOSTNAME, "custom_scenes": sorted(load_scenes())}
+
+
 def act(req):
     a = req["action"]
     if a == "config":  # what the web app needs to draw the room
         return {"title": CONFIG["title"], "groups": CONFIG["groups"]}
     bulbs = [b for b in req.get("bulbs") or BULBS if b in BULBS] or BULBS  # never talk to other hosts
+    if automations.runner:  # a colour or scene from you pauses Adaptive Lighting for those lights
+        if a in ("color", "ct", "scene", "scene_apply"):
+            automations.runner.manual_change(bulbs)
+        elif a == "power" and req.get("on"):
+            automations.runner.manual_change(bulbs, power_on=True)
+    if a == "settings_get":
+        return settings_view()
+    if a == "settings_set":
+        automations.save_settings(req.get("settings", {}), len(CONFIG["groups"]))
+        if "login" in req:
+            automations.set_login(bool(req["login"]))
+        return settings_view()
+    if a == "scene_save":
+        return {"custom_scenes": sorted(save_scene(req["name"], act({"action": "status"})))}
+    if a == "scene_apply":
+        return apply_scene(req["name"], bulbs)
+    if a == "scene_delete":
+        scenes = load_scenes()
+        scenes.pop(req["name"], None)
+        with open(SCENES_FILE, "w") as f:
+            json.dump(scenes, f, indent=2)
+        return {"custom_scenes": sorted(scenes)}
     if a == "status":
         return each(bulbs, lambda ip, i: cmd(ip, "get_prop", "power", "bright", "color_mode", "rgb", "ct", "flowing")["result"])
     if a == "power":
@@ -342,6 +412,13 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200, json.dumps({"version": version(read_page())}).encode(), "application/json")
         elif p == "/manifest.json":
             self.reply(200, MANIFEST, "application/manifest+json")
+        elif p == "/sw.js":  # offline fallback, only used over HTTPS
+            with open(os.path.join(HERE, "web", "sw.js"), "rb") as f:
+                self.reply(200, f.read(), "text/javascript")
+        elif p == "/ca.crt" and os.path.exists(os.path.join(CERT_DIR, "ca.crt")):
+            # the public certificate of your own local authority, for phones to install and trust
+            with open(os.path.join(CERT_DIR, "ca.crt"), "rb") as f:
+                self.reply(200, f.read(), "application/x-x509-ca-cert")
         elif p in ICONS:
             self.reply(200, ICONS[p], "image/png")
         else:
@@ -371,10 +448,26 @@ def main(argv):
         sys.exit(f"No config at {path}. Create one with: python3 yeelight.py init")
     except ValueError as e:
         sys.exit(f"{path}: {e}")
-    threading.Thread(target=alarm_loop, daemon=True).start()
     port = CONFIG["port"]
-    print(f"{CONFIG['title']}: http://localhost:{port}  (phones on the same Wi-Fi: http://{socket.gethostname()}:{port})")
-    ThreadingHTTPServer((CONFIG["bind"], port), Handler).serve_forever()
+    try:  # bind first: if another copy already runs (say, the login item), exit before starting any loops
+        http = ThreadingHTTPServer((CONFIG["bind"], port), Handler)
+    except OSError as e:
+        sys.exit(f"Port {port} is busy ({e.strerror}). Is the server already running?")
+    host = HOSTNAME
+    print(f"{CONFIG['title']}: http://localhost:{port}  (phones on the same Wi-Fi: http://{host}:{port})")
+    crt, key = os.path.join(CERT_DIR, "server.crt"), os.path.join(CERT_DIR, "server.key")
+    if os.path.exists(crt) and os.path.exists(key):  # HTTPS on the next port up, so phones get the mic and location
+        import ssl
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        ctx.load_cert_chain(crt, key)
+        https_port = CONFIG.get("https_port", port + 1)
+        https = ThreadingHTTPServer((CONFIG["bind"], https_port), Handler)
+        https.socket = ctx.wrap_socket(https.socket, server_side=True)
+        threading.Thread(target=https.serve_forever, daemon=True).start()
+        print(f"Secure: https://{host}:{https_port}")
+    threading.Thread(target=alarm_loop, daemon=True).start()
+    automations.start(sys.modules[__name__])
+    http.serve_forever()
 
 
 if __name__ == "__main__":

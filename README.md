@@ -2,14 +2,20 @@
 
 Control Yeelight Wi-Fi bulbs from a web app you can install on your phone and computer. You arrange the lights in a drawing of your room, and the app runs from one small Python server on your own network, with no cloud account.
 
-- **The room as you see it.** Tap a lamp to choose it, double-tap it to turn it on or off, or tap an area to choose a whole group. Each lamp glows in its real colour.
+- **The room as you see it.** Tap a lamp to choose it, double-tap it to turn it on or off, or tap an area to choose a whole group. Each lamp glows in its real colour. Press and hold (or right-click) a lamp for its own brightness, colour and white controls.
 - **Colour, white and brightness** for whichever lamps you've chosen.
-- **Scenes:** reading, relax, movie, night light, and animated ones (fireplace, ocean, aurora, party) that the bulbs keep running on their own.
+- **Scenes:** reading, relax, movie, night light, and animated ones (fireplace, ocean, aurora, party) that the bulbs keep running on their own. **Save current look** stores how every lamp looks right now as your own scene.
 - **Wind down:** a slow sleep fade, or a 4-7-8 breathing guide that ends with the lights off.
 - **Focus timer:** cool white while you work, then a green blink for breaks, on a loop.
 - **Sunrise alarm:** the lights fade up before your wake-up time.
 - **Music mode:** the lights follow the music your computer's microphone hears.
 - **Weather colour:** gold for sun, blue for rain, violet for storms.
+- **Adaptive Lighting:** white light follows the sun, warm at night and cooler around midday, like the Home app's feature of the same name.
+- **Schedules:** a scene, warm white, on or off at a time of day, or at sunrise or sunset with an offset.
+- **Follow my Mac:** a group of lights turns off when your Mac is idle or its lid closes, and back on when you return.
+- **Screen sync:** the lights take on the colour of your Mac's screen, always or only while a video plays.
+- **Start at login,** switched on and off from the app's Settings.
+- **Siri and Shortcuts:** ready-to-copy requests for the Shortcuts app.
 - **A small JSON API** for scripts, Shortcuts or a notification at the end of a long build.
 
 The app follows Apple's Human Interface Guidelines, with light and dark mode, and works from phone width up to a wide desktop layout.
@@ -85,9 +91,26 @@ Lights are drawn left to right in the order you list them. To use a different co
 - **Mac:** in Safari, choose **File → Add to Dock**. In Chrome, use the install icon in the address bar.
 - **Android:** in Chrome, open the menu and choose **Install app**.
 
-Phones load the app over plain HTTP, so they can't use the microphone (music mode) or location (weather). Both work in a browser on the computer running the server, at `localhost`.
+Over plain HTTP, phones can't use the microphone (music mode) or location. Both work at `localhost` on the computer running the server, or anywhere once you set up the secure connection below.
+
+### Secure connection (HTTPS)
+
+```bash
+python3 yeelight.py cert
+```
+
+This makes your own small certificate authority and a certificate for this computer, in `certs/` (never committed). Restart the server and it also listens with HTTPS on the next port up (8771). On each phone, once:
+
+1. Open `http://<your-computer>.local:8770/ca.crt` in Safari and allow the download. **Settings → Install certificate on this device** in the app links there too.
+2. In Settings, go to **General → VPN & Device Management** and install the profile.
+3. In **General → About → Certificate Trust Settings**, turn on full trust for "Yeelight Room local authority".
+4. Use `https://<your-computer>.local:8771` from then on, and add it to your Home Screen again.
+
+Over HTTPS the app also keeps working offline: it opens from its last copy and says it can't reach the lights.
 
 ## Keep it running
+
+**On a Mac, turn on Settings → Start at login in the app.** It installs a LaunchAgent that starts the server when you log in and restarts it if it stops. Turning it off removes it again. Logs go to `~/Library/Logs/yeelight-room.log`. To set it up by hand instead, or on Linux, use the examples below.
 
 The server needs to be running for the app to work, and it must be running at wake-up time for the sunrise alarm to fire.
 
@@ -153,6 +176,14 @@ Then run `systemctl --user enable --now yeelight-room`.
 | `stop` | | Stops any running effect. |
 | `music_start` / `music` / `music_stop` | `rgb`, `bright` for `music` | Fast updates over the bulbs' music connection, which avoids their limit of about 60 commands a minute. |
 | `alarm_get` / `alarm_set` | `on`, `time` "HH:MM", `minutes`, `days` (0 = Monday) | Reads or saves the sunrise alarm. |
+| `scene_save` | `name` | Saves how every light looks now as a scene of your own. |
+| `scene_apply` / `scene_delete` | `name` | Turns on, or deletes, a scene you saved. |
+| `settings_get` | | Returns the settings and what this computer supports. |
+| `settings_set` | `settings`: any of `adaptive`, `follow` {`on`, `group`, `idle`}, `sync` (off, videos, always), `lat`, `lon`, `schedules`; `login` (true/false) | Saves settings. A schedule is {`when`: "HH:MM", "sunrise" or "sunset"; `offset` in minutes; `days`; `group` (-1 for all); `do`: on, off, warm or "scene:<name>"}. |
+
+### Siri and Shortcuts
+
+In the Shortcuts app, add **Get Contents of URL** with `http://<your-computer>.local:8770/api`, set **Method** to POST and **Request Body** to JSON, and add the fields of a request, for example `action` = `scene_apply` and `name` = `Bedtime`. Name the shortcut what you'll say: "Hey Siri, bedtime". The app's **Siri and Shortcuts** section lists the address and ready-made requests, including one for each of your saved scenes.
 
 There's also `GET /version`, a short hash of the app page. The app checks it when it opens and whenever you return to it. If the page has changed since you loaded it, an **Update available** button appears. There's also a manual **Update** link at the bottom of the page.
 
@@ -175,6 +206,9 @@ The API only accepts `application/json` requests. That makes browsers check with
 - **"didn't respond"**: the bulb is switched off at the wall, or its IP address changed. Run `python3 yeelight.py discover` again.
 - **Commands stop working for a minute**: the bulbs accept about 60 commands a minute. The sliders send once, when you let go, to stay under the limit.
 - **The phone can't load the page**: check the phone is on the same Wi-Fi, not a guest network, and that the computer's firewall allows Python.
+- **All the lights stopped answering at once**: they were probably switched off at the wall, or your router gave them new addresses. Run `python3 yeelight.py discover` and update `.env`. A DHCP reservation for each bulb on your router keeps their addresses fixed.
+- **Screen sync shows your desktop picture, not the video**: give Python Screen Recording permission in **System Settings → Privacy & Security**, then restart the server.
+- **Follow my Mac didn't turn the lights off when you closed the lid**: macOS sometimes sleeps before the server notices. The lights still turn off once the Mac has been idle for the time you chose, and come back on when you wake it.
 
 ## Development
 
@@ -182,7 +216,7 @@ The API only accepts `application/json` requests. That makes browsers check with
 python3 -m unittest discover tests
 ```
 
-The tests use a fake bulb, so they don't need any hardware. The whole project is three files: `yeelight.py` (protocol and discovery), `server.py` (the HTTP server and the effects) and `web/index.html` (the app, with no build step).
+The tests use a fake bulb, so they don't need any hardware. The project is a handful of files: `yeelight.py` (the bulb protocol, discovery and the `cert` command), `server.py` (the HTTP server, the effects and the API), `automations.py` (start at login, Adaptive Lighting, schedules, following the Mac and screen sync), and `web/` (the app, with no build step). Your own data lives in files git ignores: `.env`, `config.json`, `settings.json`, `scenes.json`, `alarm.json` and `certs/`.
 
 Pull requests are welcome. Please keep it to the standard library only, and add a test for any new server behaviour.
 

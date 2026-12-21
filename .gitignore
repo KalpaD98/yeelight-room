@@ -2,5 +2,8 @@
 .env
 config.json
 alarm.json
+settings.json
+scenes.json
+certs/
 __pycache__/
 .DS_Store

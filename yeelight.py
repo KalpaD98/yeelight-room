@@ -3,6 +3,7 @@
 Command line:
   python3 yeelight.py discover                 list bulbs on your network
   python3 yeelight.py init                     write .env and config.json from the bulbs it finds
+  python3 yeelight.py cert                     make a local certificate so the app also runs over HTTPS
   python3 yeelight.py send <ip|all> <method> [params...]
       e.g. python3 yeelight.py send all set_rgb 16711680 smooth 500
 
@@ -78,6 +79,42 @@ def starter_config(bulbs):
     return cfg, "\n".join(env) + "\n"
 
 
+def local_hostname():
+    """This computer's name on the local network, like "my-mac.local". On macOS socket.gethostname()
+    can return an IP address when the router names the Mac, so ask macOS for its Bonjour name first."""
+    import subprocess
+    try:
+        name = subprocess.run(["scutil", "--get", "LocalHostName"], capture_output=True, text=True, timeout=3).stdout.strip()
+    except OSError:
+        name = ""
+    name = name or socket.gethostname()
+    return name if name.endswith(".local") or name.replace(".", "").isdigit() else name + ".local"
+
+
+def make_cert(folder):
+    """Create your own small certificate authority and a certificate for this computer, using the
+    openssl tool that ships with macOS and Linux. Phones trust it once you install ca.crt. Valid for
+    825 days, the longest iOS accepts. The private keys stay in `folder`, which git ignores."""
+    import subprocess
+    host = local_hostname()
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.connect(("10.255.255.255", 1))  # no packet is sent; this just picks the LAN interface
+        lan_ip = s.getsockname()[0]
+    os.makedirs(folder, exist_ok=True)
+    p = lambda n: os.path.join(folder, n)
+    run = lambda *a: subprocess.run(["openssl", *a], check=True, capture_output=True)
+    if not os.path.exists(p("ca.crt")):
+        run("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "825", "-keyout", p("ca.key"), "-out", p("ca.crt"),
+            "-subj", "/CN=Yeelight Room local authority")
+    with open(p("ext.cnf"), "w") as f:
+        f.write(f"subjectAltName=DNS:localhost,DNS:{host},IP:127.0.0.1,IP:{lan_ip}\n"
+                "extendedKeyUsage=serverAuth\nbasicConstraints=CA:FALSE\n")
+    run("req", "-newkey", "rsa:2048", "-nodes", "-keyout", p("server.key"), "-out", p("server.csr"), "-subj", f"/CN={host}")
+    run("x509", "-req", "-in", p("server.csr"), "-CA", p("ca.crt"), "-CAkey", p("ca.key"), "-CAcreateserial",
+        "-days", "825", "-sha256", "-extfile", p("ext.cnf"), "-out", p("server.crt"))
+    return host, lan_ip
+
+
 def _config_ips():
     import server  # the server owns config loading (.env, ${NAME} values, checks)
     return [l["ip"] for g in server.load_config(server.config_path())["groups"] for l in g["lights"]]
@@ -113,6 +150,15 @@ def main(argv):
             f.write(env)
         print(f"Found {len(bulbs)} light(s). Addresses are in .env, the layout in config.json (neither is committed).")
         print("Edit config.json to name and group them, then run: python3 server.py")
+        return 0
+    if argv[0] == "cert":
+        here = os.path.dirname(os.path.abspath(__file__))
+        host, ip = make_cert(os.path.join(here, "certs"))
+        print(f"Made a certificate for {host} and {ip}. Restart the server, then on your phone:")
+        print(f"  1. Open http://{host}:8770/ca.crt in Safari and allow the profile download.")
+        print("  2. Settings > General > VPN & Device Management: install the profile.")
+        print("  3. Settings > General > About > Certificate Trust Settings: turn it on.")
+        print(f"  4. Use https://{host}:8771 from then on.")
         return 0
     if argv[0] == "send" and len(argv) >= 3:
         target, method, *raw = argv[1:]

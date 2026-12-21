@@ -3,6 +3,7 @@
 No real bulbs needed: a fake bulb on 127.0.0.1 answers the LAN protocol.
 """
 import json
+import struct
 import os
 import socket
 import sys
@@ -176,5 +177,123 @@ class FlowTest(unittest.TestCase):
             self.assertEqual(server.load_alarm(), saved)
 
 
+# ---------------------------------------------------------------- automations
+import automations  # noqa: E402
+from datetime import date, timezone, timedelta  # noqa: E402
+
+
+class SunTest(unittest.TestCase):
+    def test_london_midsummer(self):  # published times: sunrise 03:43, sunset 20:21 UTC
+        rise, noon, set_ = automations.sun_times(date(2026, 6, 21), 51.51, -0.13, timezone.utc)
+        self.assertLess(abs((rise - datetime(2026, 6, 21, 3, 43)).total_seconds()), 180)
+        self.assertLess(abs((set_ - datetime(2026, 6, 21, 20, 21)).total_seconds()), 180)
+
+    def test_polar_night(self):
+        self.assertIsNone(automations.sun_times(date(2026, 12, 21), 80, 0, timezone.utc))
+
+    def test_adaptive_curve(self):
+        s = {**automations.DEFAULTS}  # no location: a 07:00 to 19:00 day
+        at = lambda h, m=0: automations.adaptive_ct(datetime(2026, 3, 1, h, m), s)
+        self.assertEqual(at(3), 2200)        # night
+        self.assertEqual(at(7), 2700)        # sunrise
+        self.assertEqual(at(13), 5000)       # midday
+        self.assertEqual(at(19, 45), 2450)   # halfway through the evening fade
+        self.assertLess(at(10), at(13))
+
+
+class SettingsTest(unittest.TestCase):
+    def setUp(self):
+        self.d = tempfile.TemporaryDirectory()
+        self.p = mock.patch.object(automations, "SETTINGS_FILE", os.path.join(self.d.name, "s.json"))
+        self.p.start()
+
+    def tearDown(self):
+        self.p.stop()
+        self.d.cleanup()
+
+    def test_save_and_validate(self):
+        s = automations.save_settings({"lat": "51.5074", "lon": -0.1278, "adaptive": 1, "sync": "videos",
+                                       "follow": {"on": True, "group": 5, "idle": 999}}, 2)
+        self.assertEqual((s["lat"], s["lon"], s["adaptive"], s["sync"]), (51.51, -0.13, True, "videos"))
+        self.assertEqual(s["follow"], {"on": True, "group": 1, "idle": 120})
+        self.assertEqual(automations.load_settings()["sync"], "videos")
+        for bad in ({"lat": 95, "lon": 0}, {"sync": "sometimes"}, {"schedules": [{"when": "25:00", "do": "on"}]},
+                    {"schedules": [{"when": "sunset", "do": "dance"}]}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                automations.save_settings(bad, 2)
+
+    def test_schedule_cleaned(self):
+        r = automations.clean_schedule({"when": "sunset", "offset": -500, "days": [6, 1, 9], "group": 7, "do": "warm"}, 2)
+        self.assertEqual(r, {"when": "sunset", "offset": -180, "days": [1, 6], "group": -1, "do": "warm"})
+
+
+class FakeServer:
+    """Stands in for the server module so the automation loop can be tested without bulbs."""
+    def __init__(self):
+        self.BULBS = ["10.0.0.2", "10.0.0.3"]
+        self.CONFIG = {"groups": [{"name": "A", "lights": [{"ip": "10.0.0.2"}]}, {"name": "B", "lights": [{"ip": "10.0.0.3"}]}]}
+        self.SCENES = {"relax": None}
+        self.calls = []
+
+    def act(self, req):
+        self.calls.append(req)
+
+
+class ScheduleTest(unittest.TestCase):
+    def test_fires_once_in_its_minute(self):
+        srv, s = FakeServer(), {**automations.DEFAULTS, "schedules": [
+            {"when": "22:30", "offset": 0, "days": list(range(7)), "group": 1, "do": "off"},
+            {"when": "sunset", "offset": 30, "days": list(range(7)), "group": -1, "do": "scene:relax"}]}
+        r = automations.Runner(srv)
+        r.check_schedules(s, datetime(2026, 3, 1, 22, 29))
+        self.assertEqual(srv.calls, [])
+        r.check_schedules(s, datetime(2026, 3, 1, 22, 30, 10))
+        r.check_schedules(s, datetime(2026, 3, 1, 22, 31))  # same minute window: not again
+        self.assertEqual(srv.calls, [{"action": "power", "on": False, "bulbs": ["10.0.0.3"]}])
+        r.check_schedules(s, datetime(2026, 3, 1, 19, 30, 5))  # no location: sunset is 19:00, plus 30 min
+        self.assertEqual(srv.calls[-1], {"action": "scene", "name": "relax", "bulbs": ["10.0.0.2", "10.0.0.3"]})
+
+
+class MacSignalsTest(unittest.TestCase):
+    def test_video_playing(self):
+        playing = '   pid 412(Google Chrome): [0x0001] 00:00:12 PreventUserIdleDisplaySleep named: "Video Wake Lock"\n'
+        caffeinate = '   pid 99(caffeinate): [0x0002] 00:10:00 PreventUserIdleDisplaySleep named: "caffeinate command-line tool"\n'
+        self.assertTrue(automations.video_playing(playing))
+        self.assertFalse(automations.video_playing(caffeinate))
+
+    def test_average_bmp_and_vivid(self):
+        # a 2x1 24-bit BMP: one red pixel, one dark red pixel
+        px = bytes([0, 0, 255, 0, 0, 128]) + b"\0\0"  # BGR BGR + row padding to 4 bytes
+        header = b"BM" + struct.pack("<IHHI", 54 + len(px), 0, 0, 54)
+        info = struct.pack("<IiiHHIIiiII", 40, 2, 1, 1, 24, 0, len(px), 0, 0, 0, 0)
+        self.assertEqual(automations.average_bmp(header + info + px), (191, 0, 0))
+        rgb, bright = automations.vivid((191, 0, 0))
+        self.assertEqual((rgb >> 16, bright), (255, 75))
+        self.assertEqual(automations.vivid((40, 40, 40)), (0xFFB46B, 16))  # grey becomes warm white
+
+
+class CustomSceneTest(unittest.TestCase):
+    def test_save_rejects_built_in_names(self):
+        with self.assertRaises(ValueError):
+            server.save_scene("Relax", {})
+        with self.assertRaises(ValueError):
+            server.save_scene("   ", {})
+
+
 if __name__ == "__main__":
     unittest.main()
+
+
+class LoginItemTest(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == "darwin", "launchd is macOS only")
+    def test_plist_written_and_removed(self):
+        import plistlib
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(automations, "PLIST", os.path.join(d, "a.plist")), \
+                mock.patch.object(automations.subprocess, "run") as run, mock.patch.object(automations.threading, "Timer"):
+            self.assertTrue(automations.set_login(True))
+            with open(automations.PLIST, "rb") as f:
+                p = plistlib.load(f)
+            self.assertEqual((p["Label"], p["ProgramArguments"][1].endswith("server.py"), p["KeepAlive"]),
+                             (automations.LABEL, True, True))
+            self.assertEqual(run.call_args[0][0][:2], ["launchctl", "bootstrap"])
+            self.assertFalse(automations.set_login(False))
