@@ -352,7 +352,8 @@ def act(req):
     if a == "sunrise":
         return scene(bulbs, lambda i: sunrise(float(req.get("minutes", 20))))
     if a == "sleep":
-        return scene(bulbs, lambda i: sleep_fade(float(req.get("minutes", 30))))
+        minutes = max(1, min(180, float(req.get("minutes", 30))))
+        return scene(bulbs, lambda i: sleep_fade(minutes))
     if a == "breathe":
         return scene(bulbs, lambda i: breathe(int(req.get("cycles", 8))))
     if a == "pomodoro":

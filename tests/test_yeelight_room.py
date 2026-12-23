@@ -259,6 +259,10 @@ class MacSignalsTest(unittest.TestCase):
         playing = '   pid 412(Google Chrome): [0x0001] 00:00:12 PreventUserIdleDisplaySleep named: "Video Wake Lock"\n'
         caffeinate = '   pid 99(caffeinate): [0x0002] 00:10:00 PreventUserIdleDisplaySleep named: "caffeinate command-line tool"\n'
         self.assertTrue(automations.video_playing(playing))
+        chrome = '   pid 15044(Google Chrome): [0x0003] 00:00:04 NoDisplaySleepAssertion named: "Video Wake Lock"\n'
+        self.assertTrue(automations.video_playing(chrome))
+        audio = '   pid 15044(Google Chrome): [0x0004] 00:00:04 NoIdleSleepAssertion named: "Playing audio"\n'
+        self.assertFalse(automations.video_playing(audio))
         self.assertFalse(automations.video_playing(caffeinate))
 
     def test_average_bmp_and_vivid(self):

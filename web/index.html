@@ -339,8 +339,9 @@
   <h2>Wind down</h2>
   <div class="list">
     <label class="row"><span>Sleep fade</span>
-      <select class="pop" id="fadeMin"><option value="15">15 min</option><option value="30" selected>30 min</option><option value="45">45 min</option><option value="60">1 hour</option></select></label>
-    <button class="row" onclick="api({action:'sleep', minutes:+$('fadeMin').value}, 'Fading to off over ' + $('fadeMin').selectedOptions[0].text)">Start sleep fade</button>
+      <select class="pop" id="fadeMin"><option value="15">15 min</option><option value="30" selected>30 min</option><option value="45">45 min</option><option value="60">1 hour</option><option value="custom">Custom…</option></select></label>
+    <label class="row sub" id="fadeCustomRow" hidden><span>Minutes (1 to 180)</span><input class="field" type="number" id="fadeCustom" min="1" max="180" step="1" value="20" inputmode="numeric" enterkeyhint="done"></label>
+    <button class="row" onclick="startFade()">Start sleep fade</button>
     <label class="row"><span>4-7-8 breathing</span>
       <select class="pop" id="cycles"><option value="4">4 breaths</option><option value="8" selected>8 breaths</option><option value="12">12 breaths</option></select></label>
     <button class="row" id="breathBtn" onclick="breathToggle()">Start breathing</button>
@@ -746,6 +747,18 @@ function tick() {
 }
 $('work').onchange = tick;
 setInterval(tick, 1000);
+
+// --- sleep fade: a preset or your own number of minutes, remembered on this device
+function fadeMinutes() {
+  if ($('fadeMin').value !== 'custom') return +$('fadeMin').value;
+  const m = Math.max(1, Math.min(180, Math.round(+$('fadeCustom').value) || 20));
+  $('fadeCustom').value = m; return m;
+}
+function showFade() { $('fadeCustomRow').hidden = $('fadeMin').value !== 'custom'; }
+function startFade() { const m = fadeMinutes(); api({ action: 'sleep', minutes: m }, `Fading to off over ${m} min`); }
+$('fadeMin').value = localStorage.fadeMin || '30'; $('fadeCustom').value = localStorage.fadeCustom || 20; showFade();
+$('fadeMin').onchange = () => { localStorage.fadeMin = $('fadeMin').value; showFade(); };
+$('fadeCustom').onchange = () => { fadeMinutes(); localStorage.fadeCustom = $('fadeCustom').value; };
 
 // --- alarm
 const DAYS = [['M', 'Monday'], ['T', 'Tuesday'], ['W', 'Wednesday'], ['T', 'Thursday'], ['F', 'Friday'], ['S', 'Saturday'], ['S', 'Sunday']];

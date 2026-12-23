@@ -205,7 +205,9 @@ VIDEO_HINT = re.compile(r"video|media playback|playing|movie|quicktime|iina|vlc|
 def video_playing(assertions=None):
     """True while some app is playing a video, judged from macOS power assertions."""
     text = _run("pmset", "-g", "assertions") if assertions is None else assertions
-    return any("PreventUserIdleDisplaySleep" in line and VIDEO_HINT.search(line) for line in text.splitlines())
+    # Chrome uses the older NoDisplaySleepAssertion name; Safari and players use PreventUserIdleDisplaySleep
+    return any(("PreventUserIdleDisplaySleep" in line or "NoDisplaySleepAssertion" in line) and VIDEO_HINT.search(line)
+               for line in text.splitlines())
 
 
 def screen_colour():
