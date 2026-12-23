@@ -92,12 +92,11 @@
   .scene-card text { fill:var(--label-2); font-size:11px; text-anchor:middle; }
   .scene-card .side { fill:var(--ink, #fff); font-size:12px; font-weight:700; }  /* --ink: black or white, set per lamp colour */
   .swap { cursor:pointer; outline:none; -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
-  .swap .pillbg { fill:rgba(255,255,255,.16); transition:fill .15s; }
-  .swap path { fill:none; stroke:#fff; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
-  .scene-card .swap text { fill:#fff; font-weight:600; }
-  .swap:active .pillbg { fill:rgba(255,255,255,.34); }
-  .swap:focus-visible .pillbg { stroke:var(--tint); stroke-width:2; }
-  @media (hover:hover) and (pointer:fine) { .swap:hover .pillbg { fill:rgba(255,255,255,.24); } }
+  .swap .swapbg { fill:rgba(255,255,255,.16); transition:fill .15s; }
+  .swap path { fill:none; stroke:#fff; stroke-width:1.2; stroke-linecap:round; stroke-linejoin:round; }
+  .swap:active .swapbg { fill:rgba(255,255,255,.34); }
+  .swap:focus-visible .swapbg { stroke:var(--tint); stroke-width:2; }
+  @media (hover:hover) and (pointer:fine) { .swap:hover .swapbg { fill:rgba(255,255,255,.24); } }
 
   .actions { display:flex; gap:10px; margin-top:10px; }
   .pill { touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
@@ -556,11 +555,11 @@ const ROOM_ART = {  // furniture drawn at the bottom of a group's panel, centred
   bed: mx => `<rect class="f" x="${mx - 46}" y="82" width="92" height="30" rx="8"/><rect class="f" x="${mx - 52}" y="108" width="104" height="36" rx="4" opacity=".7"/>
     <rect class="f" x="${mx - 38}" y="98" width="30" height="14" rx="6"/><rect class="f" x="${mx + 8}" y="98" width="30" height="14" rx="6"/>`,
 };
-// The swap button on the bed. The touch area covers the bed, larger than the visible pill.
+// The swap button on the bed. The touch area covers the bed, larger than the visible circle.
 const SWAP = (gi, mx) => `<g class="swap" id="swap-${gi}" tabindex="0" role="button" aria-label="Swap left and right">
   <title>Swap left and right</title><rect x="${mx - 48}" y="95" width="96" height="49" fill="transparent"/>
-  <rect class="pillbg" x="${mx - 34}" y="115" width="68" height="22" rx="11"/>
-  <path d="M${mx - 25} 123.5h12l-3-3M${mx - 13} 128.5h-12l3 3"/><text x="${mx + 9}" y="130">Swap</text></g>`;
+  <circle class="swapbg" cx="${mx}" cy="126" r="9"/>
+  <path d="M${mx - 4.5} 124h9l-2.3-2.3M${mx + 4.5} 128h-9l2.3 2.3"/></g>`;
 let roomKey = '';  // what's drawn now, to notice a swap made on another device
 function buildRoom(cfg) {
   const first = !BULBS.length, kept = sel;

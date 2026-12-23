@@ -2,7 +2,7 @@
 
 Control Yeelight Wi-Fi bulbs from a web app you can install on your phone and computer. You arrange the lights in a drawing of your room, and the app runs from one small Python server on your own network, with no cloud account.
 
-- **The room as you see it.** Tap a lamp to choose it, double-tap it to turn it on or off, or tap an area to choose a whole group. Each lamp glows in its real colour. Press and hold (or right-click) a lamp for its own brightness, colour and white controls. **Swap** on the bed trades left and right, for when you look at the room from the other side.
+- **The room as you see it.** Tap a lamp to choose it, double-tap it to turn it on or off, or tap an area to choose a whole group. Each lamp glows in its real colour. Press and hold (or right-click) a lamp for its own brightness, colour and white controls. The swap button on the bed trades left and right, for when you look at the room from the other side.
 - **Colour, white and brightness** for whichever lamps you've chosen.
 - **Scenes:** reading, relax, movie, night light, and animated ones (fireplace, ocean, aurora, party) that the bulbs keep running on their own. **Save current look** stores how every lamp looks right now as your own scene.
 - **Wind down:** a slow sleep fade, or a 4-7-8 breathing guide that ends with the lights off.
