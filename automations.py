@@ -28,6 +28,7 @@ DEFAULTS = {
     "adaptive": False,               # Adaptive Lighting
     "follow": {"on": False, "group": 0, "idle": 10},  # follow the Mac: which group, minutes idle before off
     "sync": "off",                   # screen sync: "off", "videos" (only while a video plays) or "always"
+    "swapped": [],                   # groups drawn mirrored, because you look at them from the other side
     "schedules": [],                 # see check_schedule()
 }
 _lock = threading.Lock()
@@ -65,6 +66,8 @@ def save_settings(patch, group_count):
             f = {**s["follow"], **patch["follow"]}
             s["follow"] = {"on": bool(f["on"]), "group": int(f["group"]) % max(group_count, 1),
                            "idle": max(1, min(120, int(f["idle"])))}
+        if "swapped" in patch:
+            s["swapped"] = sorted({int(g) for g in patch["swapped"] if 0 <= int(g) < group_count})
         if "sync" in patch:
             if patch["sync"] not in ("off", "videos", "always"):
                 raise ValueError("sync must be off, videos or always")

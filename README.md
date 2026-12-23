@@ -2,7 +2,7 @@
 
 Control Yeelight Wi-Fi bulbs from a web app you can install on your phone and computer. You arrange the lights in a drawing of your room, and the app runs from one small Python server on your own network, with no cloud account.
 
-- **The room as you see it.** Tap a lamp to choose it, double-tap it to turn it on or off, or tap an area to choose a whole group. Each lamp glows in its real colour. Press and hold (or right-click) a lamp for its own brightness, colour and white controls.
+- **The room as you see it.** Tap a lamp to choose it, double-tap it to turn it on or off, or tap an area to choose a whole group. Each lamp glows in its real colour. Press and hold (or right-click) a lamp for its own brightness, colour and white controls. **Swap** on the bed trades left and right, for when you look at the room from the other side.
 - **Colour, white and brightness** for whichever lamps you've chosen.
 - **Scenes:** reading, relax, movie, night light, and animated ones (fireplace, ocean, aurora, party) that the bulbs keep running on their own. **Save current look** stores how every lamp looks right now as your own scene.
 - **Wind down:** a slow sleep fade, or a 4-7-8 breathing guide that ends with the lights off.
@@ -176,6 +176,7 @@ Then run `systemctl --user enable --now yeelight-room`.
 | `stop` | | Stops any running effect. |
 | `music_start` / `music` / `music_stop` | `rgb`, `bright` for `music` | Fast updates over the bulbs' music connection, which avoids their limit of about 60 commands a minute. |
 | `alarm_get` / `alarm_set` | `on`, `time` "HH:MM", `minutes`, `days` (0 = Monday) | Reads or saves the sunrise alarm. |
+| `swap_sides` | `group` (0 is the first) | Swaps left and right in a group and returns the same as `config`. |
 | `scene_save` | `name` | Saves how every light looks now as a scene of your own. |
 | `scene_apply` / `scene_delete` | `name` | Turns on, or deletes, a scene you saved. |
 | `settings_get` | | Returns the settings and what this computer supports. |

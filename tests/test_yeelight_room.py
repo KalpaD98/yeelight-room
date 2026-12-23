@@ -272,6 +272,21 @@ class MacSignalsTest(unittest.TestCase):
         self.assertEqual(automations.vivid((40, 40, 40)), (0xFFB46B, 16))  # grey becomes warm white
 
 
+class SwapSidesTest(unittest.TestCase):
+    def test_lamps_trade_places_and_names_stay(self):
+        server.configure(server.validate({"groups": [
+            {"name": "Desk", "lights": [{"ip": "10.0.0.1"}]},
+            {"name": "Bed", "art": "bed", "lights": [{"ip": "10.0.0.2", "name": "Left"}, {"ip": "10.0.0.3", "name": "Right"}]}]}))
+        bed = lambda view: [(l["ip"], l["name"]) for l in view["groups"][1]["lights"]]
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(automations, "SETTINGS_FILE", os.path.join(d, "s.json")):
+            before = bed(server.act({"action": "config"}))
+            self.assertEqual(before, [("10.0.0.2", "Left"), ("10.0.0.3", "Right")])
+            self.assertEqual(bed(server.act({"action": "swap_sides", "group": 1})), [("10.0.0.3", "Left"), ("10.0.0.2", "Right")])
+            self.assertEqual(bed(server.act({"action": "swap_sides", "group": 1})), before)
+            with self.assertRaises(ValueError):
+                server.act({"action": "swap_sides", "group": 2})
+
+
 class CustomSceneTest(unittest.TestCase):
     def test_save_rejects_built_in_names(self):
         with self.assertRaises(ValueError):

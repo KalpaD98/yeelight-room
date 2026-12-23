@@ -285,6 +285,15 @@ def apply_scene(name, bulbs):
     return each([ip for ip in bulbs if ip in saved], one)
 
 
+def room_view():
+    """The room as you see it. In a swapped group the lamps trade places but the names stay put, so
+    the lamp drawn on the left is always the one called "Left bedside"."""
+    swapped = automations.load_settings()["swapped"]
+    groups = [{**g, "lights": [{**l, "name": g["lights"][i]["name"]} for i, l in enumerate(reversed(g["lights"]))]}
+              if gi in swapped else g for gi, g in enumerate(CONFIG["groups"])]
+    return {"title": CONFIG["title"], "groups": groups}
+
+
 def settings_view():
     """Everything the Settings screen shows: saved settings plus what this computer can do."""
     https = os.path.exists(os.path.join(CERT_DIR, "server.crt"))
@@ -296,7 +305,13 @@ def settings_view():
 def act(req):
     a = req["action"]
     if a == "config":  # what the web app needs to draw the room
-        return {"title": CONFIG["title"], "groups": CONFIG["groups"]}
+        return room_view()
+    if a == "swap_sides":  # flip left and right in one group, for when you look at it from the other side
+        g, swapped = int(req["group"]), set(automations.load_settings()["swapped"])
+        if not 0 <= g < len(CONFIG["groups"]):
+            raise ValueError("no such group")
+        automations.save_settings({"swapped": swapped ^ {g}}, len(CONFIG["groups"]))
+        return room_view()
     bulbs = [b for b in req.get("bulbs") or BULBS if b in BULBS] or BULBS  # never talk to other hosts
     if automations.runner:  # a colour or scene from you pauses Adaptive Lighting for those lights
         if a in ("color", "ct", "scene", "scene_apply"):

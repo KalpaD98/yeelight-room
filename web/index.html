@@ -90,6 +90,14 @@
   .lamp.on .halo { opacity:.6; }
   .lamp.sel .shade { stroke:var(--tint); stroke-width:1.5; }
   .scene-card text { fill:var(--label-2); font-size:11px; text-anchor:middle; }
+  .scene-card .side { fill:var(--ink, #fff); font-size:12px; font-weight:700; }  /* --ink: black or white, set per lamp colour */
+  .swap { cursor:pointer; outline:none; -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
+  .swap .pillbg { fill:rgba(255,255,255,.16); transition:fill .15s; }
+  .swap path { fill:none; stroke:#fff; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
+  .scene-card .swap text { fill:#fff; font-weight:600; }
+  .swap:active .pillbg { fill:rgba(255,255,255,.34); }
+  .swap:focus-visible .pillbg { stroke:var(--tint); stroke-width:2; }
+  @media (hover:hover) and (pointer:fine) { .swap:hover .pillbg { fill:rgba(255,255,255,.24); } }
 
   .actions { display:flex; gap:10px; margin-top:10px; }
   .pill { touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
@@ -302,7 +310,7 @@
   <div class="scene-card">
     <svg id="room" role="group" aria-label="Room: tap a lamp to choose it, double-tap to turn it on or off"></svg>
   </div>
-  <p class="foot">Tap a lamp to choose it, double-tap to turn it on or off. Tap the desk or bed area to choose that group.</p>
+  <p class="foot">Tap a lamp to choose it, double-tap to turn it on or off. Tap the wall by the desk or bed to choose that group.</p>
 
   </section>
   <section class="s-light" data-tab="room">
@@ -548,7 +556,15 @@ const ROOM_ART = {  // furniture drawn at the bottom of a group's panel, centred
   bed: mx => `<rect class="f" x="${mx - 46}" y="82" width="92" height="30" rx="8"/><rect class="f" x="${mx - 52}" y="108" width="104" height="36" rx="4" opacity=".7"/>
     <rect class="f" x="${mx - 38}" y="98" width="30" height="14" rx="6"/><rect class="f" x="${mx + 8}" y="98" width="30" height="14" rx="6"/>`,
 };
+// The swap button on the bed. The touch area covers the bed, larger than the visible pill.
+const SWAP = (gi, mx) => `<g class="swap" id="swap-${gi}" tabindex="0" role="button" aria-label="Swap left and right">
+  <title>Swap left and right</title><rect x="${mx - 48}" y="95" width="96" height="49" fill="transparent"/>
+  <rect class="pillbg" x="${mx - 34}" y="115" width="68" height="22" rx="11"/>
+  <path d="M${mx - 25} 123.5h12l-3-3M${mx - 13} 128.5h-12l3 3"/><text x="${mx + 9}" y="130">Swap</text></g>`;
+let roomKey = '';  // what's drawn now, to notice a swap made on another device
 function buildRoom(cfg) {
+  const first = !BULBS.length, kept = sel;
+  roomKey = JSON.stringify(cfg); BULBS.length = GROUPS.length = 0;
   document.title = cfg.title + ' lights'; $('title').textContent = $('bar').textContent = cfg.title;
   let x = 8, svg = '<defs><filter id="blur" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="9"/></filter></defs>';
   cfg.groups.forEach((g, gi) => {
@@ -560,11 +576,13 @@ function buildRoom(cfg) {
     if (ROOM_ART[g.art]) svg += ROOM_ART[g.art](x + w / 2);
     g.lights.forEach((l, i) => {
       const a = LAMP_ART[l.style](xs[i]);
+      const side = g.art === 'bed' && n === 2 ? `<text class="side" x="${xs[i]}" y="87.5" aria-hidden="true">${i ? 'R' : 'L'}</text>` : '';
       BULBS.push(l.ip); NAMES[l.ip] = l.name; SPOTS[l.ip] = xs[i];
       svg += (a.under || '') + `<g class="lamp" id="lamp-${l.ip}" tabindex="0" role="button">
-        <circle class="halo" cx="${a.halo[0]}" cy="${a.halo[1]}" r="30" filter="url(#blur)"/>${a.body}
+        <circle class="halo" cx="${a.halo[0]}" cy="${a.halo[1]}" r="30" filter="url(#blur)"/>${a.body}${side}
         <rect class="hit" x="${xs[i] - 30}" y="${a.halo[1] - 32}" width="60" height="60" fill="transparent"/>${TK(a.tick[0], a.tick[1], 5.5)}</g>`;
     });
+    if (g.art === 'bed' && n === 2) svg += SWAP(gi, x + w / 2);
     svg += `<text x="${x + w / 2}" y="162">${esc(g.name)}</text>`;
     GROUPS.push({ name: g.name, ips: g.lights.map(l => l.ip) });
     x += w + 8;
@@ -572,8 +590,25 @@ function buildRoom(cfg) {
   const room = $('room'); room.setAttribute('viewBox', `0 0 ${x} 170`); room.innerHTML = svg;
   for (const ip of BULBS) SPOTS[ip] = Math.round(SPOTS[ip] / x * 100);
   GROUPS.forEach((g, gi) => { const el = $('panel-' + gi); el.onclick = () => toggleGroup(g.ips);
-    el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.onclick(); } }; });
-  sel = new Set(BULBS);
+    el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.onclick(); } };
+    const sw = $('swap-' + gi); if (!sw) return;
+    sw.onclick = () => swapSides(gi);
+    sw.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sw.onclick(); } }; });
+  sel = first ? new Set(BULBS) : kept;  // the same lamps stay chosen after a swap
+}
+async function swapSides(gi) {
+  navigator.vibrate?.(10);
+  try { buildRoom(await post({ action: 'swap_sides', group: gi })); draw(); $('swap-' + gi)?.focus({ preventScroll: true }); toast('Left and right swapped'); }
+  catch (e) { toast("Couldn't swap. Check the lights server is running."); }
+}
+async function checkRoom() {  // picks up a swap made on your other device
+  try { const cfg = await post({ action: 'config' }); if (roomKey && JSON.stringify(cfg) !== roomKey) { buildRoom(cfg); draw(); } } catch (e) {}
+}
+// black or white, whichever reads better on a colour given as #rrggbb or rgb(r,g,b)
+function inkOn(c) {
+  const [r, g, b] = c[0] === '#' ? [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)) : c.match(/\d+/g).map(Number);
+  const lin = v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4;
+  return .2126 * lin(r) + .7152 * lin(g) + .0722 * lin(b) > .179 ? '#000' : '#fff';
 }
 $('allBtn').onclick = () => toggleGroup(BULBS);
 function hex(n) { return '#' + (+n).toString(16).padStart(6, '0'); }
@@ -595,6 +630,7 @@ function draw() {
     const g = $('lamp-' + ip), lit = isOn(ip), c = lit ? colourOf(state[ip]) : '';
     g.classList.toggle('on', lit); g.classList.toggle('sel', sel.has(ip));
     g.querySelector('.halo').style.fill = c; g.querySelector('.shade').style.fill = c;
+    g.style.setProperty('--ink', lit ? inkOn(c) : '#fff');
     g.setAttribute('aria-pressed', sel.has(ip)); g.setAttribute('aria-label', `${NAMES[ip]}, ${lit ? 'on' : 'off'}`);
     // tap = choose; double tap = power. The second tap of a double undoes the first tap's choice.
     // press and hold (or right-click) a lamp for its own controls
@@ -1029,8 +1065,8 @@ async function update() {
 }
 checkVersion();
 if (isSecureContext && location.hostname !== 'localhost' && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
-addEventListener('focus', checkVersion);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
+addEventListener('focus', () => { checkVersion(); checkRoom(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { checkVersion(); checkRoom(); } });
 
 tick();
 post({ action: 'config' }).then(cfg => { buildRoom(cfg); refresh(); setInterval(refresh, 15000); loadSettings(); })
